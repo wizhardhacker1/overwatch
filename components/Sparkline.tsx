@@ -1,4 +1,4 @@
-export function Sparkline({ values }: { values: number[] }) {
+export function Sparkline({ values, tone }: { values: number[]; tone?: "cyan" | "green" | "amber" | "violet" }) {
   const width = 120;
   const height = 28;
   const max = Math.max(1, ...values);
@@ -10,7 +10,7 @@ export function Sparkline({ values }: { values: number[] }) {
     })
     .join(" ");
   return (
-    <svg className="spark" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+    <svg className={`spark ${tone ?? ""}`} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       <polyline fill="none" stroke="currentColor" strokeWidth="1.5" points={points} />
     </svg>
   );

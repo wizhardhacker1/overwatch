@@ -16,6 +16,10 @@ The GitHub repository was renamed from `wizhardhacker1/jarvis-dashboard` to `wiz
 
 ![Overview with sample data](docs/screenshots/overview.png)
 
+![Pipeline view](docs/screenshots/pipeline.png)
+
+![Roadmap view](docs/screenshots/roadmap.png)
+
 The setup script creates `.env` with a CSPRNG `OVERWATCH_ENCRYPTION_KEY` and other secrets, sets mode `600`, and never overwrites an existing key. Running it again is safe.
 
 Generate a key yourself with:

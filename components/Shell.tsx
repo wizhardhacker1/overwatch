@@ -9,6 +9,7 @@ const LINKS = [
   ["/repos", "Repos"],
   ["/pulls", "Pull Requests"],
   ["/ci", "CI/CD"],
+  ["/roadmap", "Roadmap"],
   ["/security", "Security"],
   ["/agents", "Agents"],
   ["/utilization", "Utilization"],

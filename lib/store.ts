@@ -130,6 +130,17 @@ function migrate(database: DatabaseSync) {
       value TEXT NOT NULL,
       PRIMARY KEY (user_id, key)
     );
+    CREATE TABLE IF NOT EXISTS roadmap_items (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL,
+      start_date TEXT,
+      end_date TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   const addUserId = (table: string) => {
@@ -479,6 +490,64 @@ export function countRecentBotEvents(botId: string, sinceIso: string): number {
     .prepare("SELECT COUNT(*) as n FROM events WHERE user_id = ? AND bot_id = ? AND created_at >= ?")
     .get(requireUserId(), botId, sinceIso) as { n: number };
   return Number(row.n);
+}
+
+export type RoadmapRow = {
+  id: string;
+  user_id: string;
+  title: string;
+  status: string;
+  start_date: string | null;
+  end_date: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export function listRoadmapRows(): RoadmapRow[] {
+  return getDb()
+    .prepare("SELECT * FROM roadmap_items WHERE user_id = ? ORDER BY updated_at DESC")
+    .all(requireUserId()) as RoadmapRow[];
+}
+
+export function getRoadmapRow(id: string): RoadmapRow | undefined {
+  return getDb().prepare("SELECT * FROM roadmap_items WHERE id = ?").get(id) as RoadmapRow | undefined;
+}
+
+export function upsertRoadmapRow(row: {
+  id: string;
+  title: string;
+  status: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  notes?: string | null;
+}) {
+  const now = new Date().toISOString();
+  const existing = getRoadmapRow(row.id);
+  if (existing && existing.user_id !== requireUserId()) {
+    throw new Error("forbidden");
+  }
+  if (!existing) {
+    getDb()
+      .prepare(
+        `INSERT INTO roadmap_items(id, user_id, title, status, start_date, end_date, notes, created_at, updated_at)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(row.id, requireUserId(), row.title, row.status, row.startDate ?? null, row.endDate ?? null, row.notes ?? null, now, now);
+    return;
+  }
+  getDb()
+    .prepare(
+      "UPDATE roadmap_items SET title = ?, status = ?, start_date = ?, end_date = ?, notes = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+    )
+    .run(row.title, row.status, row.startDate ?? null, row.endDate ?? null, row.notes ?? null, now, row.id, requireUserId());
+}
+
+export function deleteRoadmapRow(id: string) {
+  const existing = getRoadmapRow(id);
+  if (!existing) return;
+  if (existing.user_id !== requireUserId()) throw new Error("forbidden");
+  getDb().prepare("DELETE FROM roadmap_items WHERE id = ? AND user_id = ?").run(id, requireUserId());
 }
 
 function enforceRetention() {

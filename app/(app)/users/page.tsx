@@ -50,22 +50,45 @@ export default function UsersPage() {
           <div className="row" key={user.id}>
             <div>
               {user.username} · {user.role}
+              {user.daily_token_budget != null ? ` · budget ${user.daily_token_budget}/day` : ""}
             </div>
-            <button
-              className="ghost"
-              type="button"
-              onClick={async () => {
-                await fetch("/api/users", {
-                  method: "POST",
-                  credentials: "same-origin",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ action: "disable", id: user.id, disabled: !user.disabled }),
-                });
-                await load();
-              }}
-            >
-              {user.disabled ? "Enable" : "Disable"}
-            </button>
+            <div>
+              <input
+                aria-label={`Daily token budget for ${user.username}`}
+                placeholder="Daily token budget"
+                defaultValue={user.daily_token_budget ?? ""}
+                style={{ width: 160, marginRight: 8 }}
+                onBlur={async (event) => {
+                  const raw = event.target.value.trim();
+                  await fetch("/api/users", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({
+                      action: "budget",
+                      id: user.id,
+                      dailyTokenBudget: raw === "" ? null : Number(raw),
+                    }),
+                  });
+                  await load();
+                }}
+              />
+              <button
+                className="ghost"
+                type="button"
+                onClick={async () => {
+                  await fetch("/api/users", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ action: "disable", id: user.id, disabled: !user.disabled }),
+                  });
+                  await load();
+                }}
+              >
+                {user.disabled ? "Enable" : "Disable"}
+              </button>
+            </div>
           </div>
         ))}
       </div>

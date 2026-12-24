@@ -180,6 +180,9 @@ function migrate(database: DatabaseSync) {
   addUserId("bot_usage");
   addUserId("llm_usage");
   addUserId("bots");
+  if (!columnExists(database, "users", "daily_token_budget")) {
+    database.exec("ALTER TABLE users ADD COLUMN daily_token_budget INTEGER");
+  }
   for (const column of [
     "bitbucket_token_enc",
     "bitbucket_token_last4",
@@ -435,6 +438,53 @@ export function llmUsageByDay(days = 14) {
        ORDER BY day ASC`,
     )
     .all(requireUserId(), `-${days} days`) as Array<{ day: string; tokens: number; requests: number }>;
+}
+
+export function llmUsageToday(userId = requireUserId()): number {
+  const row = getDb()
+    .prepare(
+      `SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0) as tokens
+       FROM llm_usage
+       WHERE user_id = ? AND substr(created_at, 1, 10) = date('now')`,
+    )
+    .get(userId) as { tokens: number };
+  return Number(row.tokens);
+}
+
+export function userDailyTokenBudget(userId = requireUserId()): number | null {
+  const row = getDb().prepare("SELECT daily_token_budget FROM users WHERE id = ?").get(userId) as
+    | { daily_token_budget: number | null }
+    | undefined;
+  if (row?.daily_token_budget == null) return null;
+  return Number(row.daily_token_budget);
+}
+
+export function setUserDailyTokenBudget(userId: string, budget: number | null) {
+  getDb().prepare("UPDATE users SET daily_token_budget = ? WHERE id = ?").run(budget, userId);
+}
+
+export function llmUsageByUser() {
+  return getDb()
+    .prepare(
+      `SELECT u.id as user_id, u.username, u.daily_token_budget as daily_token_budget,
+              COALESCE(SUM(l.prompt_tokens), 0) as prompt_tokens,
+              COALESCE(SUM(l.completion_tokens), 0) as completion_tokens,
+              COALESCE(SUM(CASE WHEN l.cached = 0 THEN 1 ELSE 0 END), 0) as requests,
+              COALESCE(SUM(l.cached), 0) as cached_hits
+       FROM users u
+       LEFT JOIN llm_usage l ON l.user_id = u.id
+       GROUP BY u.id, u.username, u.daily_token_budget
+       ORDER BY u.username ASC`,
+    )
+    .all() as Array<{
+    user_id: string;
+    username: string;
+    daily_token_budget: number | null;
+    prompt_tokens: number;
+    completion_tokens: number;
+    requests: number;
+    cached_hits: number;
+  }>;
 }
 
 export type BotRow = {

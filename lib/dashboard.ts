@@ -43,9 +43,40 @@ export async function getDashboardSnapshot(): Promise<
   };
 }
 
-export async function getUtilization() {
+export async function getUtilization(role: "admin" | "user" = "user") {
   await githubIntegration.fetch();
   const usage = await llmUsageIntegration.fetch();
   const bots = await botsIntegration.fetch();
-  return { usage: usage.data, bots: bots.data.bots, health: [usage.health, bots.health] };
+  const { estimateCostUsd, tokenPrices } = await import("./llm/cost");
+  const { llmUsageByUser, llmUsageToday, userDailyTokenBudget } = await import("./store");
+  const totals = usage.data.totals;
+  const prices = tokenPrices();
+  const budget = userDailyTokenBudget();
+  const today = llmUsageToday();
+  return {
+    usage: {
+      ...usage.data,
+      estimatedCostUsd: estimateCostUsd(totals.promptTokens, totals.completionTokens),
+      priceLabel: prices.label,
+      todayTokens: today,
+      dailyBudget: budget,
+      budgetRemaining: budget == null ? null : Math.max(0, budget - today),
+      perUser:
+        role === "admin"
+          ? llmUsageByUser().map((row) => ({
+              userId: row.user_id,
+              username: row.username,
+              promptTokens: Number(row.prompt_tokens),
+              completionTokens: Number(row.completion_tokens),
+              totalTokens: Number(row.prompt_tokens) + Number(row.completion_tokens),
+              requests: Number(row.requests),
+              cachedHits: Number(row.cached_hits),
+              estimatedCostUsd: estimateCostUsd(Number(row.prompt_tokens), Number(row.completion_tokens)),
+              dailyBudget: row.daily_token_budget == null ? null : Number(row.daily_token_budget),
+            }))
+          : undefined,
+    },
+    bots: bots.data.bots,
+    health: [usage.health, bots.health],
+  };
 }

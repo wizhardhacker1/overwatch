@@ -91,11 +91,11 @@ export function llmBaseUrlFromEnv(): string | undefined {
 }
 
 export function llmMaxOutputTokens(): number {
-  return clampInt(process.env.LLM_MAX_OUTPUT_TOKENS, 32, 2048, 400);
+  return clampInt(process.env.LLM_MAX_OUTPUT_TOKENS, 32, 2048, 160);
 }
 
 export function llmHistoryTurns(): number {
-  return clampInt(process.env.LLM_HISTORY_TURNS, 1, 8, 4);
+  return clampInt(process.env.LLM_HISTORY_TURNS, 1, 8, 3);
 }
 
 export function llmAnswerCacheTtlMs(): number {

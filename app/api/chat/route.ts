@@ -18,6 +18,9 @@ export async function POST(request: Request) {
     if (result.disabled || !result.stream) {
       return Response.json({ disabled: true, reason: result.reason ?? "disabled" }, { status: 200 });
     }
+    if (result.blocked) {
+      return Response.json({ disabled: false, blocked: true, reason: result.reason }, { status: 200 });
+    }
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({

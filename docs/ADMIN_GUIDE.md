@@ -60,3 +60,25 @@ Users add public `https` probes on **Health**. Overwatch resolves DNS and reject
 ## Rate limits
 
 GitHub, Bitbucket, and Jira calls are cached server-side. Pipeline polling slows down when GitHub remaining quota is low. Chat never runs for metrics refresh.
+
+## Token strategy
+
+The LLM is called only when a signed-in user sends a chat message that cannot be answered from computed metrics.
+
+- Page loads, polling, metrics, sync, pipeline refresh, and background jobs never call the LLM.
+- Wizard **Test Connection** calls the provider models list (`GET /v1/models`). It does not send a chat completion.
+- These questions are answered directly from the current snapshot, with zero LLM tokens: time spent on bugs, release pipeline health, sprint on track, which builds failed today, and deployment frequency.
+- Other questions send a short system prompt, then only the metric slices that match the question. Raw logs and diffs are never included.
+- History keeps the last `LLM_HISTORY_TURNS` turns (default 3). Older turns are collapsed into a short local summary. No extra LLM call is used for that summary.
+- Identical question + data version + history answers are cached for `LLM_ANSWER_CACHE_TTL_MS` (default 90s). A cache hit bills 0 tokens.
+- Default `LLM_MAX_OUTPUT_TOKENS` is 160.
+- The system prompt is a stable prefix so providers that support prompt caching can reuse it. Anthropic requests mark that prefix with `cache_control`.
+- Token counts use the `o200k_base` tokenizer when the provider does not return usage.
+
+## Token budget and cost
+
+**Utilization** shows this user's prompt/completion tokens, estimated cost, tokens used today, and the daily budget if one is set. Admins also see every user's totals.
+
+Estimated cost uses `LLM_PRICE_PROMPT_PER_MTOK` and `LLM_PRICE_COMPLETION_PER_MTOK` (defaults `2` and `6`, matching grok-4.7 list prices of $2 / $6 per 1M tokens). This is an estimate from recorded tokens, not an invoice.
+
+An admin can set an optional per-user daily token budget on **Users**. Leave the field empty for no limit. When today's billed tokens reach the budget, chat returns: `Daily token budget reached (used/budget). Ask an admin to raise the limit.` Direct metric answers still work because they use no tokens.

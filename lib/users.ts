@@ -11,6 +11,7 @@ export type UserRow = {
   role: "admin" | "user";
   disabled: number;
   created_at: string;
+  daily_token_budget?: number | null;
 };
 
 export function hashSessionId(token: string): string {
@@ -32,7 +33,7 @@ export function getUserById(id: string): UserRow | undefined {
 
 export function listUsers(): Array<Omit<UserRow, "password_hash">> {
   return getDb()
-    .prepare("SELECT id, username, role, disabled, created_at FROM users ORDER BY username ASC")
+    .prepare("SELECT id, username, role, disabled, created_at, daily_token_budget FROM users ORDER BY username ASC")
     .all() as Array<Omit<UserRow, "password_hash">>;
 }
 

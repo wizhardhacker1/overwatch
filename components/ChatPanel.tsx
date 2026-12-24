@@ -35,7 +35,7 @@ export function ChatPanel({ assistantName }: { assistantName: string }) {
       if (contentType.includes("application/json")) {
         const data = await response.json();
         setHistory([...nextHistory, { role: "assistant", content: data.reason ?? "Chat is disabled." }]);
-        setEnabled(false);
+        if (data.disabled) setEnabled(false);
         return;
       }
       const reader = response.body?.getReader();

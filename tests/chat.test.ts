@@ -45,13 +45,28 @@ describe("chat and LLM settings", () => {
     const context = buildCompactContext(sampleSnapshot(), "which builds failed today");
     expect(context).toContain("failed_builds=");
     expect(context).not.toContain("diff --git");
+    expect(context).not.toContain("open_prs=");
   });
 
-  it("calls the mocked xAI API only for a chat question and records tokens", async () => {
+  it("answers which builds failed today without calling the LLM", async () => {
+    process.env.XAI_API_KEY = "xai-test";
+    const fetchImpl = vi.fn(async () => sseResponse("should not run", 1, 1));
+    const result = await asAdmin(() =>
+      prepareChat({ question: "which builds failed today", fetchImpl: fetchImpl as unknown as typeof fetch }),
+    );
+    expect(result.disabled).toBe(false);
+    expect(result.direct).toBe(true);
+    let text = "";
+    for await (const chunk of result.stream!) text += chunk;
+    expect(text).toMatch(/failed today/i);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("calls the mocked xAI API only for a chat question that needs the model", async () => {
     process.env.XAI_API_KEY = "xai-test";
     const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) => sseResponse("legacy-auth failed", 128, 24));
     const result = await asAdmin(() =>
-      prepareChat({ question: "which builds failed today", fetchImpl: fetchImpl as unknown as typeof fetch }),
+      prepareChat({ question: "Summarize open pull requests for a standup", fetchImpl: fetchImpl as unknown as typeof fetch }),
     );
     expect(result.disabled).toBe(false);
     let text = "";
@@ -59,6 +74,9 @@ describe("chat and LLM settings", () => {
     expect(text).toContain("legacy-auth failed");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(String(fetchImpl.mock.calls[0]?.[0])).toBe("https://api.x.ai/v1/chat/completions");
+    const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body ?? "{}")) as { max_tokens?: number; messages?: Array<{ role: string }> };
+    expect(body.max_tokens).toBe(160);
+    expect(body.messages?.[0]?.role).toBe("system");
   });
 
   it("requires auth and CSRF on settings mutations", async () => {

@@ -113,8 +113,13 @@ async function* anthropicStream(input: LlmCompleteInput): AsyncGenerator<LlmStre
   const fetchImpl = input.fetchImpl ?? fetch;
   const key = keyFor("anthropic");
   const base = resolveBase("anthropic", "https://api.anthropic.com");
-  const system = input.messages.filter((message) => message.role === "system").map((message) => message.content).join("\n");
+  const systemParts = input.messages.filter((message) => message.role === "system").map((message) => message.content);
   const messages = input.messages.filter((message) => message.role !== "system");
+  const system = systemParts.map((text, index) => ({
+    type: "text" as const,
+    text,
+    ...(index === 0 ? { cache_control: { type: "ephemeral" as const } } : {}),
+  }));
   const response = await fetchImpl(`${base}/v1/messages`, {
     method: "POST",
     headers: {

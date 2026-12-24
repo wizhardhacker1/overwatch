@@ -110,7 +110,7 @@ What to do: add a local item if you do not use GitHub issues.
 
 ### Utilization
 
-How to read: dashboard LLM tokens, bot-reported usage, and GitHub rate-limit remaining.
+How to read: dashboard LLM tokens, estimated cost, tokens used today, daily budget if an admin set one, bot-reported usage, and GitHub rate-limit remaining.
 
 What to do: if rate limit is low, wait; Overwatch already caches GitHub calls.
 

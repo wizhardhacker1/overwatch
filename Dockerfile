@@ -20,6 +20,7 @@ COPY --from=builder --chown=65532:65532 /app/public ./public
 COPY --from=builder --chown=65532:65532 /app/.next/standalone ./
 COPY --from=builder --chown=65532:65532 /app/.next/static ./.next/static
 COPY --from=builder --chown=65532:65532 /app/config ./config
+COPY --from=builder --chown=65532:65532 /app/docs ./docs
 COPY --from=builder --chown=65532:65532 /data /data
 
 USER 65532:65532

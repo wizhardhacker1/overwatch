@@ -5,6 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 
 const LINKS = [
   ["/", "Overview"],
+  ["/delivery", "Delivery"],
+  ["/quality", "Quality"],
+  ["/sprint", "Sprint"],
+  ["/health", "Health"],
   ["/apps", "Apps"],
   ["/repos", "Repos"],
   ["/pulls", "Pull Requests"],

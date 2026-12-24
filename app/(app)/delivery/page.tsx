@@ -1,0 +1,56 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Sparkline } from "@/components/Sparkline";
+import { HelpLink } from "@/components/HelpLink";
+
+export default function DeliveryPage() {
+  const [data, setData] = useState<any>(null);
+  const [days, setDays] = useState(14);
+  useEffect(() => {
+    fetch("/api/ops", { credentials: "same-origin" }).then((res) => res.json()).then(setData);
+  }, []);
+  if (!data) return <p className="muted">Loading delivery metrics…</p>;
+  const d = data.dora;
+  return (
+    <>
+      <p className="kicker">DELIVERY METRICS</p>
+      <h2>DORA and cycle time</h2>
+      <HelpLink anchor="delivery" />
+      <label className="muted">
+        Date range
+        <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
+          <option value={7}>7 days</option>
+          <option value={14}>14 days</option>
+          <option value={30}>30 days</option>
+        </select>
+      </label>
+      {data.source === "sample" ? <div className="banner">Sample delivery metrics for the last {days} days.</div> : null}
+      <section className="grid-stats">
+        <Kpi label="DEPLOY FREQUENCY / DAY" value={d.deploymentFrequency} />
+        <Kpi label="LEAD TIME HOURS" value={d.leadTimeHours ?? "N/A"} />
+        <Kpi label="CHANGE FAIL %" value={d.changeFailureRate ?? "N/A"} />
+        <Kpi label="MTTR HOURS" value={d.mttrHours ?? "N/A"} />
+      </section>
+      <section className="panel">
+        <div className="kicker">PR CYCLE TIME</div>
+        <div className="grid-stats">
+          <Kpi label="CODING" value={d.cycle.codingHours ?? "N/A"} />
+          <Kpi label="PICKUP" value={d.cycle.pickupHours ?? "N/A"} />
+          <Kpi label="REVIEW" value={d.cycle.reviewHours ?? "N/A"} />
+          <Kpi label="MERGE" value={d.cycle.mergeHours ?? "N/A"} />
+        </div>
+        <Sparkline values={[d.deploymentFrequency, d.leadTimeHours ?? 0, d.changeFailureRate ?? 0, d.mttrHours ?? 0]} tone="cyan" />
+      </section>
+    </>
+  );
+}
+
+function Kpi({ label, value }: { label: string; value: string | number }) {
+  return (
+    <article className="panel">
+      <div className="kicker">{label}</div>
+      <div className="value">{value}</div>
+    </article>
+  );
+}

@@ -1,64 +1,81 @@
 # Overwatch
 
-Overwatch is the ops command center for GitHub projects, product health, CI, security alerts, and registered AI bots.
+Overwatch is an all-in-one software delivery dashboard for engineering managers, Scrum Masters, and DevOps. It puts DORA metrics, code quality, sprint progress, pipeline health, and system probes in one view so teams can see bottlenecks before a release slips.
 
-The GitHub repository was renamed from `wizhardhacker1/jarvis-dashboard` to `wizhardhacker1/overwatch`.
+It is built to answer:
 
-## Quick start
-
-1. Install Docker.
-2. Run `./overwatch-setup.sh` (or `powershell -File .\overwatch-setup.ps1` on Windows).
-3. Open `http://localhost:3000`, sign in with the admin user in `.env`, then finish the setup wizard.
+- Are we spending too much time on bugs?
+- Is our release pipeline healthy?
+- Are we on track to hit sprint goals?
 
 ![Sign in](docs/screenshots/login.png)
 
-![Setup wizard](docs/screenshots/wizard.png)
+![Overview](docs/screenshots/overview.png)
 
-![Overview with sample data](docs/screenshots/overview.png)
+![Pipeline](docs/screenshots/pipeline.png)
 
-![Pipeline view](docs/screenshots/pipeline.png)
+![Roadmap](docs/screenshots/roadmap.png)
 
-![Roadmap view](docs/screenshots/roadmap.png)
+![Delivery](docs/screenshots/delivery.png)
 
-The setup script creates `.env` with a CSPRNG `OVERWATCH_ENCRYPTION_KEY` and other secrets, sets mode `600`, and never overwrites an existing key. Running it again is safe.
+![Quality](docs/screenshots/quality.png)
 
-Generate a key yourself with:
+![Sprint](docs/screenshots/sprint.png)
 
-```bash
-openssl rand -base64 48
-```
+![Health](docs/screenshots/health.png)
 
-If `OVERWATCH_ENCRYPTION_KEY` is missing, the app refuses to start.
+## Feature tour
 
-If `OVERWATCH_ADMIN_USER` / `OVERWATCH_ADMIN_PASSWORD` are unset, first start writes a one-time setup token to the data volume file `setup-token`. Open `/setup` and paste that token. The full token is not written to logs.
+- **Overview**: KPI strip and bottleneck alerts
+- **Delivery**: DORA and PR cycle time
+- **Quality**: coverage, alerts, bug ratio, PR size, review coverage
+- **Sprint**: Jira when connected, otherwise GitHub milestones
+- **Health**: pipeline pass rate, URL probes, incidents
+- **CI/CD**: stage-by-stage pipeline telemetry
+- **Roadmap**: milestones, board, Gantt, local items
+- **Ask Overwatch**: token-lean chat over cached summaries
 
-## Auth
+Guides: [User guide](docs/USER_GUIDE.md), [Admin guide](docs/ADMIN_GUIDE.md), [Metrics](docs/METRICS.md).
 
-Username and password, not GitHub OAuth. Passwords are bcrypt cost 12. Sessions are server-side, HttpOnly, SameSite=Strict cookies. State-changing routes check CSRF. Login failures lock out with backoff. Admins create and disable users. Each user stores their own GitHub token and optional LLM key, encrypted with AES-256-GCM. After save, the UI shows only the last 4 characters.
+## Requirements
 
-## GitHub token
+- Docker and Docker Compose
+- Optional: GitHub, Bitbucket, Jira, and LLM credentials created by each user
 
-Use a fine-grained read-only token:
+## 5-minute quick start
 
-- Contents: Read
-- Metadata: Read
-- Pull requests: Read
-- Actions: Read
-- Dependabot alerts: Read
-
-The wizard **Test Connection** button checks the token and lists a few repositories.
-
-## Chat
-
-The assistant is called only when a user sends a message. xAI is the default provider. Keys stay on the server.
-
-## Docker
+1. Install Docker.
+2. From the repo root:
 
 ```bash
 ./overwatch-setup.sh
 ```
 
-Healthcheck: `GET /api/health`. Data lives in the `overwatch-data` volume.
+On Windows:
+
+```powershell
+powershell -File .\overwatch-setup.ps1
+```
+
+3. Open `http://localhost:3000`, sign in with `OVERWATCH_ADMIN_USER` and `OVERWATCH_ADMIN_PASSWORD` from `.env`, then finish the wizard.
+
+The setup script creates `.env` with a CSPRNG encryption key, sets mode `600`, and never overwrites an existing key.
+
+```bash
+openssl rand -base64 48
+```
+
+## Troubleshooting
+
+- **App refuses to start**: set `OVERWATCH_ENCRYPTION_KEY`.
+- **Login fails**: check `.env` and wait if the account is locked after repeated failures.
+- **Sample data**: the signed-in user has not saved a GitHub token.
+- **Chat disabled**: save an LLM key in the wizard or Settings.
+- **Probe rejected**: use a public `https` URL, not localhost or a private IP.
+
+## Security model
+
+Username/password auth, bcrypt cost 12, server-side sessions, CSRF on mutations, per-user encrypted credentials, SSRF allowlists for Jira/Bitbucket and probe URLs, and signed bot webhooks. See the admin guide for key handling.
 
 ## Tests
 

@@ -8,6 +8,11 @@ export default function WizardPage() {
   const [provider, setProvider] = useState("xai");
   const [key, setKey] = useState("");
   const [botName, setBotName] = useState("");
+  const [bbUser, setBbUser] = useState("");
+  const [bbToken, setBbToken] = useState("");
+  const [jiraEmail, setJiraEmail] = useState("");
+  const [jiraToken, setJiraToken] = useState("");
+  const [jiraBase, setJiraBase] = useState("https://your-site.atlassian.net");
   const [message, setMessage] = useState("");
   const [secret, setSecret] = useState("");
 
@@ -67,6 +72,20 @@ export default function WizardPage() {
           Test Connection
         </button>
         {state.secrets?.githubLogin ? <p className="muted">Connected as {state.secrets.githubLogin}</p> : null}
+      </section>
+      <section className="panel">
+        <h3>2b. Optional Bitbucket and Jira</h3>
+        <input value={bbUser} onChange={(event) => setBbUser(event.target.value)} placeholder="Bitbucket username" />
+        <input value={bbToken} onChange={(event) => setBbToken(event.target.value)} placeholder="Bitbucket app password or token" />
+        <button className="ghost" type="button" onClick={() => post({ action: "bitbucket", user: bbUser, token: bbToken })}>
+          Test Bitbucket
+        </button>
+        <input value={jiraBase} onChange={(event) => setJiraBase(event.target.value)} placeholder="https://your-site.atlassian.net" />
+        <input value={jiraEmail} onChange={(event) => setJiraEmail(event.target.value)} placeholder="Jira email" />
+        <input value={jiraToken} onChange={(event) => setJiraToken(event.target.value)} placeholder="Jira API token" />
+        <button className="ghost" type="button" onClick={() => post({ action: "jira", email: jiraEmail, token: jiraToken, base: jiraBase })}>
+          Test Jira
+        </button>
       </section>
       <section className="panel">
         <h3>3. Pick an AI provider</h3>

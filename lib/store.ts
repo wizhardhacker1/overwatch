@@ -122,7 +122,35 @@ function migrate(database: DatabaseSync) {
       github_token_last4 TEXT,
       github_login TEXT,
       llm_key_enc TEXT,
-      llm_key_last4 TEXT
+      llm_key_last4 TEXT,
+      bitbucket_token_enc TEXT,
+      bitbucket_token_last4 TEXT,
+      bitbucket_user TEXT,
+      jira_token_enc TEXT,
+      jira_token_last4 TEXT,
+      jira_email TEXT,
+      jira_base TEXT
+    );
+    CREATE TABLE IF NOT EXISTS health_probes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      url TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS incidents (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      opened_at TEXT NOT NULL,
+      restored_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS coverage_uploads (
+      user_id TEXT NOT NULL,
+      repo TEXT NOT NULL,
+      coverage REAL NOT NULL,
+      uploaded_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, repo)
     );
     CREATE TABLE IF NOT EXISTS user_kv (
       user_id TEXT NOT NULL,
@@ -152,6 +180,19 @@ function migrate(database: DatabaseSync) {
   addUserId("bot_usage");
   addUserId("llm_usage");
   addUserId("bots");
+  for (const column of [
+    "bitbucket_token_enc",
+    "bitbucket_token_last4",
+    "bitbucket_user",
+    "jira_token_enc",
+    "jira_token_last4",
+    "jira_email",
+    "jira_base",
+  ]) {
+    if (!columnExists(database, "user_secrets", column)) {
+      database.exec(`ALTER TABLE user_secrets ADD COLUMN ${column} TEXT`);
+    }
+  }
 
   const botsSql = database.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='bots'").get() as
     | { sql: string }

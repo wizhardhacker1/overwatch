@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { getBranding } from "../branding";
 import { llmAnswerCacheTtlMs, llmHistoryTurns, llmMaxOutputTokens } from "../env";
 import { fetchGithubSnapshot } from "../github";
+import { getOpsSnapshot } from "../ops";
 import { cacheGet, cacheSet } from "../cache";
 import { requireUserId } from "../request-context";
 import { addLlmUsage } from "../store";
@@ -40,7 +41,14 @@ export async function prepareChat(input: {
   const userId = requireUserId();
   const settings = getLlmSettings();
   const snapshot = await fetchGithubSnapshot(input.fetchImpl);
-  const context = buildCompactContext(snapshot, question);
+  const ops = await getOpsSnapshot(input.fetchImpl);
+  const context = [
+    buildCompactContext(snapshot, question),
+    `dora freq=${ops.dora.deploymentFrequency} lead_h=${ops.dora.leadTimeHours} cfr=${ops.dora.changeFailureRate} mttr_h=${ops.dora.mttrHours}`,
+    `quality bugs=${ops.quality.bugsOpen} bug_ratio=${ops.quality.bugRatio} coverage=${ops.quality.coverage ?? ops.quality.coverageStatus}`,
+    `sprint ${ops.sprint.name} progress=${ops.sprint.progress} at_risk=${ops.sprint.atRisk ?? false}`,
+    `health pipeline_pass=${ops.health.pipelinePassRate}`,
+  ].join("\n");
   const history = (input.history ?? []).slice(-llmHistoryTurns() * 2);
   const key = cacheKey(question, context, history, settings.provider, settings.model);
   const cached = cacheGet<{ text: string; promptTokens: number; completionTokens: number }>(`chat:${key}`);

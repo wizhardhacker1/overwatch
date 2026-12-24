@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+dist
+coverage
+.env
+.env.local
+.env.*.local
+data
+*.log
+.DS_Store
+trivy-report.json
+semgrep-report.json
+osv-report.json
+npm-audit.json
+tsconfig.tsbuildinfo

@@ -36,6 +36,7 @@ export default function RoadmapIndexPage() {
             <h3>{project.name}</h3>
             <div className="muted">Roadmap {project.roadmapDone}%</div>
             <div className="dim">Next milestone {project.nextMilestone ? String(project.nextMilestone).slice(0, 10) : "n/a"}</div>
+            <div className="muted">Open roadmap</div>
           </Link>
         ))}
       </div>

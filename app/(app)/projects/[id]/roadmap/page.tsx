@@ -24,11 +24,19 @@ export default function ProjectRoadmapPage() {
   if (!data) return <p className="muted">Loading project roadmap…</p>;
   return (
     <>
+      <nav className="breadcrumbs" aria-label="Breadcrumb">
+        <Link href="/projects">Projects</Link>
+        <span>/</span>
+        <Link href={`/projects/${params.id}`}>{data.project.name}</Link>
+        <span>/</span>
+        <span aria-current="page">Roadmap</span>
+      </nav>
       <p className="kicker">PROJECT ROADMAP</p>
       <h2>{data.project.name}</h2>
-      <p className="muted">
-        <Link href={`/projects/${params.id}`}>Back to project</Link> · <Link href="/roadmap">All roadmaps</Link>
-      </p>
+      <nav className="project-tabs" aria-label="Project">
+        <Link href={`/projects/${params.id}`}>Overview</Link>
+        <Link href={`/projects/${params.id}/roadmap`} className="active" aria-current="page">Roadmap</Link>
+      </nav>
       <DataSourceBadge source={data.source} error={data.error} />
       {data.source === "sample" ? <div className="banner">Sample roadmap data for this project.</div> : null}
       {data.source === "error" ? <div className="banner">{data.error ?? "Live roadmap data failed."}</div> : null}

@@ -94,21 +94,39 @@ button { cursor: pointer; }
 .brand h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: 0.08em; }
 .brand p { margin: 0; color: var(--data-cyan); font-size: 10px; letter-spacing: 0.18em; }
 .logo-mark { filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.35)); }
-.nav a, .nav button.linkish {
-  display: block;
+.nav-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.nav-toggle, .nav a, .nav button.linkish {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   text-align: left;
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted);
-  padding: 8px 10px;
+  padding: 7px 8px;
   border-radius: 8px;
 }
-.nav a.active, .nav a:hover, .nav button.linkish:hover {
+.nav-toggle { width: auto; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.nav-group { display: grid; gap: 2px; margin-top: 10px; }
+.nav-label { color: var(--text-dim); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; padding: 0 8px 4px; }
+.nav-icon { width: 14px; height: 14px; flex: 0 0 14px; color: var(--data-cyan); }
+.nav a.active, .nav a:hover, .nav button.linkish:hover, .nav-toggle:hover {
   color: var(--text);
   background: rgba(34, 211, 238, 0.08);
   border-color: var(--border-strong);
 }
+.nav a:focus-visible, .nav button:focus-visible, .nav-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.nav-collapsed { --nav-width: 76px; }
+.nav-collapsed .nav-label, .nav-collapsed .nav a span, .nav-collapsed .brand div, .nav-collapsed .nav-foot div { display: none; }
+.nav-collapsed .nav a { justify-content: center; }
+.project-tabs { display: flex; gap: 8px; }
+.project-tabs a { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.project-tabs a.active { border-color: var(--border-strong); color: var(--text); }
+.breadcrumbs { display: flex; gap: 8px; color: var(--text-muted); font-size: 13px; }
 .nav-foot { margin-top: auto; color: var(--text-dim); font-size: 12px; }
 .main { padding: 16px 18px 28px; display: grid; gap: 14px; align-content: start; }
 label.muted select { width: auto; min-width: 140px; }

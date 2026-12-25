@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { BarChart, Gauge, Sparkline } from "@/components/charts";
 import { Gantt } from "@/components/Gantt";
@@ -79,7 +80,10 @@ export default function ProjectDetailPage() {
     <>
       <p className="kicker">PROJECT</p>
       <h2>{data.name}</h2>
-      <p><a href={`/projects/${data.id}/roadmap`}>Open this project's roadmap</a></p>
+      <nav className="project-tabs" aria-label="Project">
+        <Link href={`/projects/${data.id}`} className="active" aria-current="page">Overview</Link>
+        <Link href={`/projects/${data.id}/roadmap`}>Roadmap</Link>
+      </nav>
       <section className="panel">
         <div className="kicker">OVERVIEW</div>
         <div className="safe-md" dangerouslySetInnerHTML={{ __html: data.descriptionHtml || "<p>No description.</p>" }} />

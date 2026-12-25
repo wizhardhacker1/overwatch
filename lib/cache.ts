@@ -1,6 +1,7 @@
 type Entry<T> = { value: T; expiresAt: number };
 
 const store = new Map<string, Entry<unknown>>();
+const inflight = new Map<string, Promise<unknown>>();
 
 export function cacheGet<T>(key: string, now = Date.now()): T | undefined {
   const hit = store.get(key);
@@ -18,12 +19,22 @@ export function cacheSet<T>(key: string, value: T, ttlMs: number, now = Date.now
 
 export function cacheClear(): void {
   store.clear();
+  inflight.clear();
 }
 
 export async function cached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
   const hit = cacheGet<T>(key);
   if (hit !== undefined) return hit;
-  const value = await loader();
-  cacheSet(key, value, ttlMs);
-  return value;
+  const pending = inflight.get(key);
+  if (pending) return pending as Promise<T>;
+  const promise = loader()
+    .then((value) => {
+      cacheSet(key, value, ttlMs);
+      return value;
+    })
+    .finally(() => {
+      inflight.delete(key);
+    });
+  inflight.set(key, promise);
+  return promise;
 }

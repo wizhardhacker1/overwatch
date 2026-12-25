@@ -3,6 +3,8 @@ import { cached } from "./cache";
 import { currentUser } from "./request-context";
 import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
 import { fetchGithubSnapshot, getLastRateLimit } from "./github";
+import { githubJson } from "./github-http";
+import { mapPool } from "./pool";
 import {
   collapseToCanonical,
   durationMs,
@@ -19,20 +21,7 @@ import { loadProducts } from "./registry";
 const GITHUB_API = "https://api.github.com";
 
 async function ghJson(pathname: string, fetchImpl: typeof fetch) {
-  const token = getGithubTokenForUser();
-  if (!token) throw new Error("no token");
-  if (!pathname.startsWith("/")) throw new Error("invalid path");
-  const response = await fetchImpl(`${GITHUB_API}${pathname}`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "overwatch-dashboard",
-    },
-    cache: "no-store",
-  });
-  const json = await response.json().catch(() => null);
-  return { ok: response.ok, status: response.status, json };
+  return githubJson(pathname, fetchImpl);
 }
 
 export async function fetchPipelines(fetchImpl: typeof fetch = fetch) {
@@ -55,21 +44,21 @@ async function loadLive(fetchImpl: typeof fetch) {
   const owner = getGithubLoginForUser() ?? snapshot.owner;
   const products = loadProducts();
   const runs: PipelineRun[] = [];
-  for (const repo of snapshot.repos.slice(0, 8)) {
+  const repoRuns = await mapPool(snapshot.repos.slice(0, 8), 4, async (repo) => {
     const full = repo.fullName || `${owner}/${repo.name}`;
     const runRes = await ghJson(`/repos/${full}/actions/runs?per_page=6`, fetchImpl);
     const workflowRuns =
       runRes.ok && runRes.json && typeof runRes.json === "object"
         ? ((runRes.json as { workflow_runs?: Array<Record<string, unknown>> }).workflow_runs ?? [])
         : [];
-    for (const raw of workflowRuns.slice(0, 3)) {
+    return mapPool(workflowRuns.slice(0, 3), 3, async (raw) => {
       const runId = Number(raw.id ?? 0);
       const jobsRes = await ghJson(`/repos/${full}/actions/runs/${runId}/jobs?per_page=20`, fetchImpl);
       const jobs = jobsRes.ok && jobsRes.json && typeof jobsRes.json === "object" ? ((jobsRes.json as { jobs?: GhJob[] }).jobs ?? []) : [];
       const stages = collapseToCanonical(mapJobsToStages(jobs));
       const failure = findFailure(mapJobsToStages(jobs));
       const product = products.find((item) => item.repos.some((name) => name.toLowerCase() === repo.name.toLowerCase()))?.name ?? null;
-      runs.push({
+      return {
         id: runId,
         repo: repo.name,
         product,
@@ -83,9 +72,10 @@ async function loadLive(fetchImpl: typeof fetch) {
         stages,
         failingJob: failure.job,
         failingStep: failure.step,
-      });
-    }
-  }
+      } satisfies PipelineRun;
+    });
+  });
+  runs.push(...repoRuns.flat());
   return summarize(runs, "live");
 }
 

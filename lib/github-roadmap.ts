@@ -3,25 +3,14 @@ import { cached } from "./cache";
 import { currentUser } from "./request-context";
 import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
 import { fetchGithubSnapshot } from "./github";
+import { githubJson } from "./github-http";
+import { mapPool } from "./pool";
 import { DEFAULT_LABEL_MAP, mapIssueToRoadmap, mapMilestone, type MilestoneProgress, type RoadmapItem } from "./roadmap";
 import { sampleRoadmap } from "./sample-pipeline";
 import { listRoadmapRows } from "./store";
 
-const GITHUB_API = "https://api.github.com";
-
 async function ghJson(pathname: string, fetchImpl: typeof fetch) {
-  const token = getGithubTokenForUser();
-  if (!token) throw new Error("no token");
-  const response = await fetchImpl(`${GITHUB_API}${pathname}`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "overwatch-dashboard",
-    },
-    cache: "no-store",
-  });
-  return { ok: response.ok, json: await response.json().catch(() => null) };
+  return githubJson(pathname, fetchImpl);
 }
 
 async function ghGraphql(query: string, fetchImpl: typeof fetch) {
@@ -78,18 +67,21 @@ async function loadRemote(fetchImpl: typeof fetch) {
   const owner = getGithubLoginForUser() ?? snapshot.owner;
   const milestones: MilestoneProgress[] = [];
   const items: RoadmapItem[] = [];
-  for (const repo of snapshot.repos.slice(0, 10)) {
+  const repoPages = await mapPool(snapshot.repos.slice(0, 10), 5, async (repo) => {
     const full = repo.fullName || `${owner}/${repo.name}`;
     const [ms, issues] = await Promise.all([
       ghJson(`/repos/${full}/milestones?state=all&per_page=20`, fetchImpl),
       ghJson(`/repos/${full}/issues?state=all&per_page=30`, fetchImpl),
     ]);
-    if (ms.ok && Array.isArray(ms.json)) {
-      milestones.push(...ms.json.map((row) => mapMilestone(row as never, repo.name)));
+    return { repo, ms, issues };
+  });
+  for (const page of repoPages) {
+    if (page.ms.ok && Array.isArray(page.ms.json)) {
+      milestones.push(...page.ms.json.map((row) => mapMilestone(row as never, page.repo.name)));
     }
-    if (issues.ok && Array.isArray(issues.json)) {
-      for (const issue of issues.json) {
-        const mapped = mapIssueToRoadmap(issue as never, repo.name, DEFAULT_LABEL_MAP);
+    if (page.issues.ok && Array.isArray(page.issues.json)) {
+      for (const issue of page.issues.json) {
+        const mapped = mapIssueToRoadmap(issue as never, page.repo.name, DEFAULT_LABEL_MAP);
         if (mapped) items.push(mapped);
       }
     }

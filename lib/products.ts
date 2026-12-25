@@ -1,4 +1,5 @@
 import { fetchLatestRelease } from "./github";
+import { mapPool } from "./pool";
 import { loadProducts } from "./registry";
 import type { DashboardSnapshot, RepoHealthStatus } from "./types";
 
@@ -18,19 +19,18 @@ export async function buildProductHealth(snapshot: DashboardSnapshot): Promise<P
   const assigned = new Set<string>();
   const result: ProductHealth[] = [];
 
+  const groups: Array<{ id: string; name: string; repos: DashboardSnapshot["repos"] }> = [];
   for (const product of products) {
     const repos = snapshot.repos.filter((repo) =>
       product.repos.some((name) => name.toLowerCase() === repo.name.toLowerCase()),
     );
     repos.forEach((repo) => assigned.add(repo.name.toLowerCase()));
-    result.push(await summarize(product.id, product.name, repos, snapshot));
+    groups.push({ id: product.id, name: product.name, repos });
   }
 
   const leftover = snapshot.repos.filter((repo) => !assigned.has(repo.name.toLowerCase()));
-  if (leftover.length) {
-    result.push(await summarize("ungrouped", "Ungrouped", leftover, snapshot));
-  }
-  return result;
+  if (leftover.length) groups.push({ id: "ungrouped", name: "Ungrouped", repos: leftover });
+  return mapPool(groups, 4, (group) => summarize(group.id, group.name, group.repos, snapshot));
 }
 
 async function summarize(

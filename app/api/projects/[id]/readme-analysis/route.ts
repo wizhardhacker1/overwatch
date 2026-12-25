@@ -23,8 +23,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const analysis = await analyzeProject(id, { force: Boolean(body?.force) });
       return Response.json({ analysis });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "analysis_failed";
-      const status = message === "not_found" ? 404 : message === "rate_limited" ? 429 : 400;
+      const code = error instanceof Error ? error.message : "analysis_failed";
+      const message =
+        code === "analysis_truncated"
+          ? "The analysis was cut off before it finished. Try again."
+          : code === "invalid_analysis" || error instanceof SyntaxError
+            ? "The analysis response was not valid JSON. Try again."
+            : code;
+      const status = code === "not_found" ? 404 : code === "rate_limited" ? 429 : 400;
       return Response.json({ error: message }, { status });
     }
   });

@@ -2,12 +2,14 @@ import type { ChatMessage, LlmProviderId } from "../types";
 
 export type LlmStreamEvent =
   | { type: "delta"; text: string }
-  | { type: "usage"; promptTokens: number; completionTokens: number };
+  | { type: "usage"; promptTokens: number; completionTokens: number }
+  | { type: "finish"; reason: string };
 
 export type LlmCompleteInput = {
   messages: ChatMessage[];
   model: string;
   maxTokens: number;
+  json?: boolean;
   fetchImpl?: typeof fetch;
 };
 

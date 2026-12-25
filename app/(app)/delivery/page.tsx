@@ -7,9 +7,16 @@ import { DataSourceBadge, HelpLink } from "@/components/HelpLink";
 export default function DeliveryPage() {
   const [data, setData] = useState<any>(null);
   const [days, setDays] = useState(14);
+  const [error, setError] = useState("");
   useEffect(() => {
-    fetch("/api/ops", { credentials: "same-origin" }).then((res) => res.json()).then(setData);
+    fetch("/api/ops", { credentials: "same-origin" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Delivery request failed.");
+        setData(await res.json());
+      })
+      .catch(() => setError("Unable to load delivery metrics."));
   }, []);
+  if (error) return <p className="banner">{error}</p>;
   if (!data) return <p className="muted">Loading delivery metrics…</p>;
   if (data.source === "error" || !data.dora) {
     return (

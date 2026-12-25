@@ -24,9 +24,22 @@ export function setupTokenFile(): string {
   return path.join(dataDir(), "setup-token");
 }
 
+function isBusy(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /database is locked|SQLITE_BUSY/i.test(message);
+}
+
 export async function bootstrap(): Promise<BootState> {
   requireEncryptionKey();
-  getDb();
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      getDb();
+      break;
+    } catch (error) {
+      if (!isBusy(error) || attempt === 7) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
   if (countUsers() > 0) {
     await syncAdminPasswordIfRequested();
     booted = true;

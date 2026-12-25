@@ -179,7 +179,12 @@ function Write-EnvFile {
   if (-not (Test-Path $EnvFile)) {
     New-Item -Path $EnvFile -ItemType File | Out-Null
   }
+  $existingKey = Get-EnvValue "OVERWATCH_ENCRYPTION_KEY"
   Ensure-Var "OVERWATCH_ENCRYPTION_KEY" (New-Secret)
+  if ($existingKey -and ((Get-EnvValue "OVERWATCH_ENCRYPTION_KEY") -ne $existingKey)) {
+    Set-Var "OVERWATCH_ENCRYPTION_KEY" $existingKey
+    throw "Refusing to rotate OVERWATCH_ENCRYPTION_KEY. The existing key was restored."
+  }
   Ensure-Var "SESSION_SECRET" (New-Secret)
   Ensure-Var "ENROLLMENT_SECRET" (New-Secret)
   Read-InteractiveSetup
@@ -215,6 +220,21 @@ if ($ComposeCmd.Count -eq 1) {
   & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile up --build -d
 }
 if ($script:PasswordEntered -or $ResetAdmin) {
+  $ready = $false
+  for ($i = 0; $i -lt 15; $i++) {
+    try {
+      if ($ComposeCmd.Count -eq 1) {
+        & $ComposeCmd[0] --env-file $EnvFile exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      } else {
+        & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      }
+      if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+    } catch {
+      $ready = $false
+    }
+    Start-Sleep -Seconds 2
+  }
+  if (-not $ready) { throw "Overwatch did not become healthy, so the admin password was not reset." }
   if ($ComposeCmd.Count -eq 1) {
     & $ComposeCmd[0] --env-file $EnvFile exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
   } else {

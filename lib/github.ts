@@ -1,6 +1,6 @@
 import { cacheTtlMs, githubOwner } from "./env";
 import { currentUser } from "./request-context";
-import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
+import { CREDENTIALS_UNREADABLE, getGithubLoginForUser, getGithubTokenForUser, storedCredentialsUnreadable } from "./secrets";
 import { cached } from "./cache";
 import {
   buildActivity,
@@ -99,6 +99,7 @@ export function githubErrorSnapshot(reason: string): DashboardSnapshot {
 
 export async function fetchGithubSnapshot(fetchImpl: FetchLike = fetch): Promise<DashboardSnapshot> {
   const userId = currentUser()?.id ?? "anon";
+  if (storedCredentialsUnreadable()) return githubErrorSnapshot(CREDENTIALS_UNREADABLE);
   if (!getGithubTokenForUser()) return sampleSnapshot(getGithubLoginForUser() ?? githubOwner());
   try {
     return await cached(`github:${userId}`, cacheTtlMs(), () => loadLiveSnapshot(fetchImpl));

@@ -18,7 +18,7 @@ export default function OverviewPage() {
       .catch(() => setOps(null));
   }, []);
   const countdown = useMemo(() => formatCountdown(ops?.command?.nextMilestone), [ops?.command?.nextMilestone]);
-  if (error) return <p className="banner">Unable to load dashboard.</p>;
+  if (error) return <p className="banner">{error}</p>;
   if (!data) return <p className="muted">Loading live snapshot…</p>;
   const command = ops?.command;
 

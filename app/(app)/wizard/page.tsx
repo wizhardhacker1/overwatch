@@ -88,6 +88,7 @@ export default function WizardPage() {
       <p className="kicker">SETUP CHECKLIST</p>
       <h2>Connect Overwatch</h2>
       <p className="muted">Required items must succeed before chat and live GitHub data work. Optional items can wait.</p>
+      {state.credentialsError ? <p className="banner">{state.credentialsError}</p> : null}
       <div className="progress" aria-label="Setup progress">
         <span style={{ width: `${progress}%` }} />
       </div>

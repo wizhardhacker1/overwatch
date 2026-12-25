@@ -8,13 +8,16 @@ import { fetchBitbucketSnapshot, fetchJiraSprint, getBitbucketAuth, getJiraAuth 
 import { card, pipelineHealthFromRuns, releaseReadiness } from "./command-metrics";
 import { doraFromInputs, prSizeBucket, reviewCoverage, sprintProgress } from "./metrics";
 import { sampleOps } from "./sample-ops";
-import { getGithubTokenForUser } from "./secrets";
+import { CREDENTIALS_UNREADABLE, getGithubTokenForUser, storedCredentialsUnreadable } from "./secrets";
 import { getDb } from "./store";
 import { requireUserId } from "./request-context";
 import { assertPublicProbeUrl } from "./ssrf";
 
 export async function getOpsSnapshot(fetchImpl: typeof fetch = fetch) {
   const userId = currentUser()?.id ?? "anon";
+  if (storedCredentialsUnreadable()) {
+    return { ...sampleOps(), source: "error" as const, error: CREDENTIALS_UNREADABLE, local: localHealth() };
+  }
   if (!getGithubTokenForUser() && !getBitbucketAuth() && !getJiraAuth()) {
     return { ...sampleOps(), local: localHealth() };
   }

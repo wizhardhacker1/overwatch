@@ -33,6 +33,16 @@ export function getPublicSecrets(): PublicSecrets {
   };
 }
 
+export const CREDENTIALS_UNREADABLE =
+  "Stored credentials can't be decrypted. Re-enter them in the wizard.";
+
+export function storedCredentialsUnreadable(): boolean {
+  const current = row();
+  if (current?.github_token_enc && !decryptSecret(current.github_token_enc)) return true;
+  if (current?.llm_key_enc && !decryptSecret(current.llm_key_enc)) return true;
+  return false;
+}
+
 export function getGithubTokenForUser(): string | undefined {
   const enc = row()?.github_token_enc;
   return enc ? decryptSecret(enc) ?? undefined : undefined;

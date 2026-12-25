@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { fetchGithubSnapshot, fetchLatestRelease } from "./github";
 import { fetchPipelines } from "./github-pipeline";
 import { fetchRoadmap } from "./github-roadmap";
+import { mapPool } from "./pool";
 import { renderSafeMarkdown, sanitizeMarkdownSource } from "./markdown";
 import { fetchBitbucketSnapshot, fetchJiraSprint, getBitbucketAuth, getJiraAuth } from "./providers";
 import { currentUser, requireUserId } from "./request-context";
@@ -347,10 +348,22 @@ export async function maybeCreateRemoteTicket(input: {
   return { created: false as const, error: "No write-capable token is configured." };
 }
 
-export async function projectCard(row: ProjectRow) {
-  const snapshot = await fetchGithubSnapshot();
-  const pipelines = await fetchPipelines();
-  const roadmap = await fetchRoadmap();
+export async function loadProjectCards(rows: ProjectRow[]) {
+  const [snapshot, pipelines, roadmap] = await Promise.all([fetchGithubSnapshot(), fetchPipelines(), fetchRoadmap()]);
+  return mapPool(rows, 8, (row) => projectCard(row, { snapshot, pipelines, roadmap }));
+}
+
+export async function projectCard(
+  row: ProjectRow,
+  preloaded?: {
+    snapshot: Awaited<ReturnType<typeof fetchGithubSnapshot>>;
+    pipelines: Awaited<ReturnType<typeof fetchPipelines>>;
+    roadmap: Awaited<ReturnType<typeof fetchRoadmap>>;
+  },
+) {
+  const snapshot = preloaded?.snapshot ?? (await fetchGithubSnapshot());
+  const pipelines = preloaded?.pipelines ?? (await fetchPipelines());
+  const roadmap = preloaded?.roadmap ?? (await fetchRoadmap());
   const repos = JSON.parse(row.repos_json) as string[];
   const repoCards = snapshot.repos.filter((repo) => repos.includes(repo.name));
   const alerts = snapshot.security.filter((alert) => repos.includes(alert.repo)).length;

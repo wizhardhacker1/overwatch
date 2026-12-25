@@ -1,6 +1,6 @@
 import { withSessionUser } from "@/lib/auth";
 import { guardMutation, guardRead } from "@/lib/guard";
-import { createManualProject, discoverProjects, listVisibleProjects, projectCard } from "@/lib/projects";
+import { createManualProject, discoverProjects, listVisibleProjects, loadProjectCards, projectCard } from "@/lib/projects";
 
 export async function GET(request: Request) {
   const gate = await guardRead(request);
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     const snapshot = await fetchGithubSnapshot();
     await discoverProjects();
     const rows = listVisibleProjects();
-    const projects = await Promise.all(rows.map((row) => projectCard(row)));
+    const projects = await loadProjectCards(rows);
     return Response.json(
       { source: snapshot.source, error: snapshot.source === "error" ? snapshot.warnings[0] : null, projects },
       { headers: { "cache-control": "no-store" } },

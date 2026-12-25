@@ -304,6 +304,13 @@ function migrate(database: DatabaseSync) {
     `);
   }
 
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_project_features_project ON project_features(project_id);
+    CREATE INDEX IF NOT EXISTS idx_roadmap_items_user ON roadmap_items(user_id);
+    CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_health_probes_user ON health_probes(user_id);
+    CREATE INDEX IF NOT EXISTS idx_incidents_user ON incidents(user_id);
+  `);
   database.prepare("INSERT OR IGNORE INTO schema_migrations(id, applied_at) VALUES(?, ?)").run("001_multi_user", new Date().toISOString());
 }
 

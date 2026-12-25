@@ -2,6 +2,8 @@ import { cacheTtlMs, githubOwner } from "./env";
 import { currentUser } from "./request-context";
 import { CREDENTIALS_UNREADABLE, getGithubLoginForUser, getGithubTokenForUser, storedCredentialsUnreadable } from "./secrets";
 import { cached } from "./cache";
+import { githubJson } from "./github-http";
+import { mapPool } from "./pool";
 import {
   buildActivity,
   buildAgentActivity,
@@ -20,51 +22,13 @@ import {
 import { sampleSnapshot } from "./sample";
 import type { AlertItem, CiRun, DashboardSnapshot, PullItem, RepoHealth } from "./types";
 
-const GITHUB_API = "https://api.github.com";
-
-export type GithubRateLimit = {
-  remaining: number | null;
-  limit: number | null;
-  resetAt: string | null;
-};
-
-let lastRateLimit: GithubRateLimit = { remaining: null, limit: null, resetAt: null };
-
-export function getLastRateLimit(): GithubRateLimit {
-  return lastRateLimit;
-}
+export type { GithubRateLimit } from "./github-http";
+export { getLastRateLimit } from "./github-http";
 
 type FetchLike = typeof fetch;
 
 async function ghFetch(pathname: string, fetchImpl: FetchLike = fetch): Promise<{ ok: boolean; status: number; json: unknown }> {
-  const token = getGithubTokenForUser();
-  if (!token) throw new Error("GitHub token is not set for this user");
-  if (!pathname.startsWith("/")) throw new Error("invalid github path");
-  const url = `${GITHUB_API}${pathname}`;
-  const response = await fetchImpl(url, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "overwatch-dashboard",
-    },
-    cache: "no-store",
-  });
-  const remaining = response.headers.get("x-ratelimit-remaining");
-  const limit = response.headers.get("x-ratelimit-limit");
-  const reset = response.headers.get("x-ratelimit-reset");
-  lastRateLimit = {
-    remaining: remaining ? Number(remaining) : lastRateLimit.remaining,
-    limit: limit ? Number(limit) : lastRateLimit.limit,
-    resetAt: reset ? new Date(Number(reset) * 1000).toISOString() : lastRateLimit.resetAt,
-  };
-  let json: unknown = null;
-  try {
-    json = await response.json();
-  } catch {
-    json = null;
-  }
-  return { ok: response.ok, status: response.status, json };
+  return githubJson(pathname, fetchImpl);
 }
 
 async function ghPages<T>(pathname: string, fetchImpl: FetchLike, maxPages = 3): Promise<T[]> {
@@ -121,7 +85,7 @@ async function loadLiveSnapshot(fetchImpl: FetchLike): Promise<DashboardSnapshot
   const alerts: AlertItem[] = [];
   const repoCards: RepoHealth[] = [];
 
-  for (const repo of recent) {
+  const recentDetails = await mapPool(recent, 6, async (repo) => {
     const name = repo.name ?? "unknown";
     const full = repo.full_name ?? `${owner}/${name}`;
     const [prRes, runRes, depRes, scanRes] = await Promise.all([
@@ -130,6 +94,11 @@ async function loadLiveSnapshot(fetchImpl: FetchLike): Promise<DashboardSnapshot
       ghFetch(`/repos/${full}/dependabot/alerts?state=open&per_page=20`, fetchImpl),
       ghFetch(`/repos/${full}/code-scanning/alerts?state=open&per_page=20`, fetchImpl),
     ]);
+    return { repo, name, prRes, runRes, depRes, scanRes };
+  });
+
+  for (const detail of recentDetails) {
+    const { repo, name, prRes, runRes, depRes, scanRes } = detail;
 
     const repoPulls = prRes.ok && Array.isArray(prRes.json) ? (prRes.json as GhPull[]).map((item) => mapPull(item, name)) : [];
     if (!prRes.ok && prRes.status !== 404) warnings.push(`PRs unavailable for ${name} (${prRes.status})`);

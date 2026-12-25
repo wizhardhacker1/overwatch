@@ -1,8 +1,15 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { requireEncryptionKey } from "./env";
 
+let cachedMaterial = "";
+let cachedKey: Buffer | null = null;
+
 function keyBytes(): Buffer {
-  return scryptSync(requireEncryptionKey(), "overwatch-bot-secret", 32);
+  const material = requireEncryptionKey();
+  if (cachedKey && cachedMaterial === material) return cachedKey;
+  cachedMaterial = material;
+  cachedKey = scryptSync(material, "overwatch-bot-secret", 32);
+  return cachedKey;
 }
 
 export function generateBotSecret(): string {

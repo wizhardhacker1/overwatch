@@ -5,6 +5,7 @@
 - Opt-in public HTTPS with Caddy, Let's Encrypt, optional IP allowlist, and proxy-aware CSRF, Secure cookies, and HSTS.
 - Side nav keeps a single Roadmap link. Per-app roadmaps stay on the global Roadmap page, project Roadmap tabs, and a compact app switcher.
 - Public HTTPS keeps the app off published port 3000 and restores outbound DNS and internet access for GitHub and provider checks.
+- Page loads reuse a derived encryption key, coalesce in-flight GitHub fetches, and load repository data with a concurrency limit.
 
 ## v1.0.0 — 2026-12-24
 

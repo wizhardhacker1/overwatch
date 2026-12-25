@@ -2,6 +2,7 @@ import { authenticateUser, cookieHeader, issueSession, readCookie, SESSION_COOKI
 import { bootstrap, needsSetup } from "@/lib/bootstrap";
 import { assertSameOrigin } from "@/lib/csrf";
 import { runWithUser } from "@/lib/request-context";
+import { wizardState } from "@/lib/wizard";
 
 export async function POST(request: Request) {
   const csrf = assertSameOrigin(request);
@@ -17,7 +18,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid_credentials" }, { status: 401 });
   }
   const token = runWithUser(user, () => issueSession(user, readCookie(request, SESSION_COOKIE)));
-  const response = Response.json({ ok: true, role: user.role });
+  const wizardCompleted = runWithUser(user, () => wizardState().completed);
+  const response = Response.json({ ok: true, role: user.role, wizardCompleted });
   response.headers.append("set-cookie", cookieHeader(token));
   return response;
 }

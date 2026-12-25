@@ -172,7 +172,7 @@ async function* anthropicStream(input: LlmCompleteInput): AsyncGenerator<LlmStre
 }
 
 export const PROVIDERS: Record<LlmProviderId, LlmProvider> = {
-  xai: openAiCompatible("xai", "xAI Grok", "https://api.x.ai/v1", "grok-4.7", true),
+  xai: openAiCompatible("xai", "xAI Grok", "https://api.grok.com/v1", "grok-4.7", true),
   openai: openAiCompatible("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4.1-mini", true),
   anthropic: {
     id: "anthropic",
@@ -185,7 +185,7 @@ export const PROVIDERS: Record<LlmProviderId, LlmProvider> = {
     stream: anthropicStream,
   },
   ollama: openAiCompatible("ollama", "Ollama", "http://127.0.0.1:11434/v1", "llama3.2", false),
-  openai_compatible: openAiCompatible("openai_compatible", "OpenAI-compatible", "https://api.x.ai/v1", "grok-4.7", true),
+  openai_compatible: openAiCompatible("openai_compatible", "OpenAI-compatible", "https://api.grok.com/v1", "grok-4.7", true),
 };
 
 export function getProvider(id: LlmProviderId): LlmProvider {

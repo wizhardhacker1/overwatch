@@ -55,7 +55,7 @@ describe("token efficiency audit", () => {
 
   it("uses the models list for LLM test connection and never a completion", async () => {
     const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(input)).toBe("https://api.x.ai/v1/models");
+      expect(String(input)).toBe("https://api.grok.com/v1/models");
       expect(init?.method ?? "GET").toBe("GET");
       expect(init?.body).toBeUndefined();
       return new Response(JSON.stringify({ data: [] }), { status: 200 });

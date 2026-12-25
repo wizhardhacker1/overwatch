@@ -79,6 +79,7 @@ export default function ProjectDetailPage() {
     <>
       <p className="kicker">PROJECT</p>
       <h2>{data.name}</h2>
+      <p><a href={`/projects/${data.id}/roadmap`}>Open this project's roadmap</a></p>
       <section className="panel">
         <div className="kicker">OVERVIEW</div>
         <div className="safe-md" dangerouslySetInnerHTML={{ __html: data.descriptionHtml || "<p>No description.</p>" }} />

@@ -7,6 +7,7 @@ MIN_FREE_GB="${OVERWATCH_SETUP_MIN_FREE_GB:-4}"
 DOCKER_BIN="${OVERWATCH_DOCKER_BIN:-docker}"
 COMPOSE_CMD=()
 DOCKER_ROOT=""
+PASSWORD_ENTERED=0
 
 rand() {
   if command -v openssl >/dev/null 2>&1; then
@@ -163,6 +164,52 @@ preflight() {
   check_disk
 }
 
+prompt_hidden() {
+  local label="$1"
+  local value=""
+  printf '%s' "$label" >&2
+  IFS= read -r -s value || true
+  printf '\n' >&2
+  printf '%s' "$value"
+}
+
+interactive_setup() {
+  if [[ "${OVERWATCH_SETUP_NONINTERACTIVE:-}" == "1" || ! -t 0 ]]; then
+    return 0
+  fi
+  local username password confirm
+  printf 'Admin username [admin]: ' >&2
+  IFS= read -r username || true
+  username="${username:-admin}"
+  password="$(prompt_hidden 'Admin password (min 12 chars): ')"
+  confirm="$(prompt_hidden 'Confirm admin password: ')"
+  if [[ "$password" != "$confirm" ]]; then
+    die "Passwords did not match."
+  fi
+  if [[ "${#password}" -lt 12 ]]; then
+    die "Admin password must be at least 12 characters."
+  fi
+  if ! grep -q "^OVERWATCH_ADMIN_USER=" "$ENV_FILE"; then
+    ensure_var OVERWATCH_ADMIN_USER "$username"
+  fi
+  if ! grep -q "^OVERWATCH_ADMIN_PASSWORD=" "$ENV_FILE"; then
+    ensure_var OVERWATCH_ADMIN_PASSWORD "$password"
+    PASSWORD_ENTERED=1
+  fi
+  printf 'Optional xAI API key (leave blank to skip): ' >&2
+  local llm
+  llm="$(prompt_hidden '')"
+  if [[ -n "$llm" ]]; then
+    ensure_var XAI_API_KEY "$llm"
+  fi
+  printf 'Optional GitHub token (leave blank to skip): ' >&2
+  local gh
+  gh="$(prompt_hidden '')"
+  if [[ -n "$gh" ]]; then
+    ensure_var GITHUB_TOKEN "$gh"
+  fi
+}
+
 write_env() {
   umask 077
   touch "$ENV_FILE"
@@ -171,6 +218,7 @@ write_env() {
   ensure_var OVERWATCH_ENCRYPTION_KEY "$(rand)"
   ensure_var SESSION_SECRET "$(rand)"
   ensure_var ENROLLMENT_SECRET "$(rand)"
+  interactive_setup
   ensure_var OVERWATCH_ADMIN_USER "admin"
   if ! grep -q "^OVERWATCH_ADMIN_PASSWORD=" "$ENV_FILE"; then
     ensure_var OVERWATCH_ADMIN_PASSWORD "$(rand)"
@@ -200,4 +248,11 @@ if [[ "${OVERWATCH_SETUP_PREFLIGHT_ONLY:-}" == "1" ]]; then
 fi
 
 "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" up --build -d
+admin_user="$(grep '^OVERWATCH_ADMIN_USER=' "$ENV_FILE" | cut -d= -f2-)"
 echo "Overwatch is starting on http://localhost:3000"
+echo "Admin username: ${admin_user}"
+if [[ "${PASSWORD_ENTERED:-}" == "1" ]]; then
+  echo "Admin password: the password you just entered. It is stored in $ENV_FILE."
+else
+  echo "Admin password is stored in $ENV_FILE. It is not printed here."
+fi

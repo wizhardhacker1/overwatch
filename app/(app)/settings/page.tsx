@@ -36,6 +36,7 @@ export default function SettingsPage() {
   return (
     <>
       <h2>Settings</h2>
+      <p><a href="/wizard">Open the setup checklist</a> to reconnect GitHub, the AI provider, or optional integrations.</p>
       {message ? <p className="banner">{message}</p> : null}
       <section className="panel">
         <h3>Names</h3>

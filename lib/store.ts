@@ -16,11 +16,16 @@ function dbPath(): string {
   return path.join(dir, "overwatch.sqlite");
 }
 
-export function getDb(): DatabaseSync {
-  if (db) return db;
-  db = new DatabaseSync(dbPath());
-  db.exec(`
-    PRAGMA journal_mode = WAL;
+export function configureSqlite(database: DatabaseSync) {
+  database.exec("PRAGMA busy_timeout = 5000;");
+  database.exec("PRAGMA journal_mode = WAL;");
+}
+
+function openDb(): DatabaseSync {
+  const database = new DatabaseSync(dbPath());
+  try {
+    configureSqlite(database);
+    database.exec(`
     CREATE TABLE IF NOT EXISTS events (
       id TEXT PRIMARY KEY,
       bot_id TEXT,
@@ -81,7 +86,17 @@ export function getDb(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_events_created ON events(created_at);
     CREATE INDEX IF NOT EXISTS idx_bot_usage_day ON bot_usage(bot_id, day);
   `);
-  migrate(db);
+    migrate(database);
+    return database;
+  } catch (error) {
+    database.close();
+    throw error;
+  }
+}
+
+export function getDb(): DatabaseSync {
+  if (db) return db;
+  db = openDb();
   return db;
 }
 

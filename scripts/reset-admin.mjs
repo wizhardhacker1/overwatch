@@ -29,6 +29,8 @@ const hash = await argon2id({
 });
 
 const db = new DatabaseSync(dbPath);
+db.exec("PRAGMA busy_timeout = 5000;");
+db.exec("PRAGMA journal_mode = WAL;");
 const user = db.prepare("SELECT id, role FROM users WHERE username = ?").get(username);
 if (!user || user.role !== "admin") {
   console.error("Admin user was not found.");

@@ -11,7 +11,7 @@ export function useDashboard<T = any>() {
     async function load() {
       try {
         const response = await fetch("/api/dashboard", { credentials: "same-origin" });
-        if (!response.ok) throw new Error("unauthorized");
+        if (!response.ok) throw new Error("Dashboard request failed. Refresh and try again.");
         const json = (await response.json()) as T;
         if (!cancelled) setData(json);
       } catch (err) {

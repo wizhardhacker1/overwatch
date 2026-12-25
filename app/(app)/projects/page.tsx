@@ -14,7 +14,8 @@ export default function ProjectsPage() {
 
   async function load() {
     const response = await fetch("/api/projects", { credentials: "same-origin" });
-    if (response.ok) setData(await response.json());
+    if (!response.ok) throw new Error("projects");
+    setData(await response.json());
   }
 
   useEffect(() => {
@@ -56,7 +57,7 @@ export default function ProjectsPage() {
     setAnalyzing(false);
   }
 
-  if (!data) return <p className="muted">Loading projects…</p>;
+  if (!data) return <p className={message ? "banner" : "muted"}>{message || "Loading projects…"}</p>;
   return (
     <>
       <p className="kicker">APPLICATION PORTFOLIO</p>

@@ -1,4 +1,4 @@
-import { getLlmKeyForUser, getPublicSecrets, saveGithubToken, saveLlmKey, validateGithubToken } from "./secrets";
+import { CREDENTIALS_UNREADABLE, getLlmKeyForUser, getPublicSecrets, saveGithubToken, saveLlmKey, storedCredentialsUnreadable, validateGithubToken } from "./secrets";
 import { userKvGet, userKvSet } from "./store";
 import { listProviderStatus } from "./llm/providers";
 import { setLlmSettings } from "./llm/settings";
@@ -15,6 +15,7 @@ export function wizardState() {
     step: Number(userKvGet("wizard_step") ?? "1"),
     completed: userKvGet("wizard_completed") === "1",
     secrets: getPublicSecrets(),
+    credentialsError: storedCredentialsUnreadable() ? CREDENTIALS_UNREADABLE : null,
     providers: listProviderStatus(),
     githubTokenUrl: GITHUB_TOKEN_URL,
     xaiKeyUrl: XAI_KEY_URL,

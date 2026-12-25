@@ -29,6 +29,9 @@ function sse(text: string) {
 function mockApis(llmText: string) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
+    if (url.includes("/user/repos")) {
+      return Response.json([{ name: "GROK-UI", full_name: "wizhardhacker1/GROK-UI", private: true, html_url: "https://github.com/wizhardhacker1/GROK-UI", default_branch: "main" }]);
+    }
     if (url.includes("/readme")) {
       return Response.json({
         sha: "abc123",
@@ -74,8 +77,8 @@ describe("readme analysis", () => {
   });
 
   it("calls the LLM once and serves the next request from the README SHA cache", async () => {
-    const id = await projectId();
     const spy = mockApis(JSON.stringify(ANALYSIS));
+    const id = await projectId();
     const cookie = await sessionCookie();
     const request = () =>
       analyzePost(
@@ -96,6 +99,7 @@ describe("readme analysis", () => {
   });
 
   it("adds a suggestion to the roadmap as a potential feature", async () => {
+    const spy = mockApis(JSON.stringify(ANALYSIS));
     const id = await projectId();
     const cookie = await sessionCookie();
     const response = await featurePost(
@@ -107,6 +111,7 @@ describe("readme analysis", () => {
       { params: Promise.resolve({ id }) },
     );
     expect(response.status).toBe(200);
+    spy.mockRestore();
     const page = fs.readFileSync(path.join(process.cwd(), "app/(app)/projects/[id]/page.tsx"), "utf8");
     expect(page).toContain("AI-GENERATED");
     expect(page).not.toMatch(/analysis[\s\S]{0,400}dangerouslySetInnerHTML/);

@@ -14,6 +14,7 @@ export async function POST(request: Request) {
   const gate = await guardMutation(request);
   if (gate instanceof Response) return gate;
   return withSessionUser(gate, async () => {
+    try {
     const body = (await request.json().catch(() => null)) as {
       action?: string;
       token?: string;
@@ -56,5 +57,13 @@ export async function POST(request: Request) {
       return Response.json(wizardState());
     }
     return Response.json({ error: "unknown_action" }, { status: 400 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "save_failed";
+      const locked = /database is locked|SQLITE_BUSY/i.test(message);
+      return Response.json(
+        { error: locked ? "The database is busy. Wait a moment and save again." : "Could not save that credential." },
+        { status: locked ? 503 : 500 },
+      );
+    }
   });
 }

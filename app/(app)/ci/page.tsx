@@ -8,10 +8,15 @@ export default function CiPage() {
   const [data, setData] = useState<any>(null);
   const [logs, setLogs] = useState("");
   const [selected, setSelected] = useState<any>(null);
+  const [loadError, setLoadError] = useState("");
 
   async function load() {
     const response = await fetch("/api/pipeline", { credentials: "same-origin" });
-    if (response.ok) setData(await response.json());
+    if (!response.ok) {
+      setLoadError("Unable to load pipeline telemetry.");
+      return;
+    }
+    setData(await response.json());
   }
 
   useEffect(() => {
@@ -36,6 +41,7 @@ export default function CiPage() {
     setLogs(json.logs ?? json.error ?? "Logs unavailable");
   }
 
+  if (loadError) return <p className="banner">{loadError}</p>;
   if (!data) return <p className="muted">Loading pipeline telemetry…</p>;
   if (data.source === "error") {
     return (

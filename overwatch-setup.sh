@@ -308,7 +308,15 @@ write_env() {
   touch "$ENV_FILE"
   chmod 600 "$ENV_FILE"
 
+  if [[ "$ENV_EXISTED" == "1" && ! -r "$ENV_FILE" ]]; then
+    die ".env exists but cannot be read. Refusing to generate a new OVERWATCH_ENCRYPTION_KEY."
+  fi
+  existing_key="$(env_get OVERWATCH_ENCRYPTION_KEY)"
   ensure_var OVERWATCH_ENCRYPTION_KEY "$(rand)"
+  if [[ -n "$existing_key" && "$(env_get OVERWATCH_ENCRYPTION_KEY)" != "$existing_key" ]]; then
+    set_var OVERWATCH_ENCRYPTION_KEY "$existing_key"
+    die "Refusing to rotate OVERWATCH_ENCRYPTION_KEY. The existing key was restored."
+  fi
   ensure_var SESSION_SECRET "$(rand)"
   ensure_var ENROLLMENT_SECRET "$(rand)"
   interactive_setup
@@ -342,6 +350,17 @@ fi
 
 "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" up --build -d
 if [[ "${PASSWORD_ENTERED:-}" == "1" || "$RESET_ADMIN" == "1" ]]; then
+  ready=0
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+      ready=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "$ready" != "1" ]]; then
+    die "Overwatch did not become healthy, so the admin password was not reset."
+  fi
   "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
 fi
 admin_user="$(env_get OVERWATCH_ADMIN_USER)"

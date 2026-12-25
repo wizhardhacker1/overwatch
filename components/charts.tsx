@@ -63,7 +63,7 @@ export function BarChart({
         return (
           <g key={index}>
             <rect className="chart-bar" x={x} y={y} width={barWidth} height={Math.max(2, h)} fill={color} rx="2" />
-            <text x={x + barWidth / 2} y={height - 4} textAnchor="middle" fill="#C8D0DC" fontSize="8">
+            <text x={x + barWidth / 2} y={height - 4} textAnchor="middle" fill="#d5dbe0" fontSize="8">
               {labels?.[index] ?? String(value)}
             </text>
           </g>
@@ -109,7 +109,7 @@ export function DonutChart({
         offset += length;
         return node;
       })}
-      <text x="78" y="28" fill="#E8EEF7" fontSize="9">
+      <text x="78" y="28" fill="#FFFFFF" fontSize="9">
         {slices[0]?.label ?? ""}
       </text>
     </svg>
@@ -124,7 +124,7 @@ export function Gauge({ value, label, tone = "cyan" }: { value: number; label: s
   const filled = (clamped / 100) * circ;
   return (
     <svg className="chart gauge" viewBox="0 0 100 70" role="img" aria-label={`${label} ${clamped}%`}>
-      <path d="M16 58 A34 34 0 0 1 84 58" fill="none" stroke="#1E293B" strokeWidth="8" />
+      <path d="M16 58 A34 34 0 0 1 84 58" fill="none" stroke="#22272B" strokeWidth="8" />
       <path
         className="chart-gauge"
         d="M16 58 A34 34 0 0 1 84 58"
@@ -136,7 +136,7 @@ export function Gauge({ value, label, tone = "cyan" }: { value: number; label: s
       <text x="50" y="50" textAnchor="middle" fill={color} fontSize="14" fontFamily="JetBrains Mono, monospace">
         {Math.round(clamped)}
       </text>
-      <text x="50" y="64" textAnchor="middle" fill="#94A3B8" fontSize="8">
+      <text x="50" y="64" textAnchor="middle" fill="#aeb6bd" fontSize="8">
         {label}
       </text>
     </svg>
@@ -151,7 +151,7 @@ export function RingProgress({ value, tone = "green" }: { value: number; tone?: 
   const filled = (clamped / 100) * circ;
   return (
     <svg className="chart ring" viewBox="0 0 48 48" role="img" aria-label={`${clamped}% complete`}>
-      <circle cx="24" cy="24" r={radius} fill="none" stroke="#1E293B" strokeWidth="5" />
+      <circle cx="24" cy="24" r={radius} fill="none" stroke="#22272B" strokeWidth="5" />
       <circle
         className="chart-ring"
         cx="24"

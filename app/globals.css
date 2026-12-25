@@ -30,16 +30,16 @@
 }
 
 :root {
-  --bg: #05070a;
-  --bg-elevated: #0b1016;
-  --panel: rgba(16, 22, 30, 0.78);
-  --panel-2: rgba(22, 30, 40, 0.88);
-  --border: rgba(148, 163, 184, 0.22);
-  --border-strong: rgba(34, 211, 238, 0.45);
-  --text: #f4f7fb;
-  --text-muted: #c5d0dc;
-  --text-dim: #94a3b8;
-  --accent: #e8eef7;
+  --bg: #0F1112;
+  --bg-elevated: #181C1F;
+  --panel: #181C1F;
+  --panel-2: #22272B;
+  --border: #22272B;
+  --border-strong: #3a4248;
+  --text: #FFFFFF;
+  --text-muted: #d5dbe0;
+  --text-dim: #aeb6bd;
+  --accent: #FFFFFF;
   --focus: #22d3ee;
   --status-ok: #22c55e;
   --status-warn: #f59e0b;
@@ -61,12 +61,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; min-height: 100%; }
 body {
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(34, 211, 238, 0.08), transparent 50%),
-    radial-gradient(900px 500px at 90% 0%, rgba(59, 130, 246, 0.08), transparent 46%),
-    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-    var(--bg);
+  background: var(--bg);
   background-size: auto, auto, 28px 28px, 28px 28px, auto;
   color: var(--text);
   font-family: var(--font);
@@ -82,7 +77,7 @@ button { cursor: pointer; }
   min-height: 100vh;
 }
 .nav {
-  background: rgba(8, 12, 18, 0.86);
+  background: var(--bg-elevated);
   border-right: 1px solid var(--border);
   padding: 18px 12px;
   display: flex;
@@ -140,7 +135,7 @@ label.muted select { width: auto; min-width: 140px; }
   align-items: center;
   padding: 8px 12px;
   border: 1px solid var(--border-strong);
-  background: rgba(8, 14, 20, 0.8);
+  background: var(--bg-elevated);
   border-radius: 10px;
   font-family: var(--mono);
   font-size: 12px;
@@ -262,7 +257,7 @@ label.muted select { width: auto; min-width: 140px; }
 .bubble { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
 .chat-form { display: flex; gap: 8px; margin-top: 10px; }
 input, select, textarea {
-  background: rgba(5, 7, 10, 0.8);
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 9px 10px;

@@ -21,7 +21,7 @@ describe("chart color regression", () => {
     const found = colors(html);
     expect(found.length).toBeGreaterThan(6);
     for (const color of found) {
-      if (color === "#1E293B" || color === "#C8D0DC" || color === "#E8EEF7" || color === "#94A3B8") continue;
+      if (["#1E293B", "#C8D0DC", "#E8EEF7", "#94A3B8", "#22272B", "#d5dbe0", "#FFFFFF", "#aeb6bd"].includes(color)) continue;
       expect(isGrayColor(color), color).toBe(false);
     }
     expect(html).toContain(PALETTE.cyan);

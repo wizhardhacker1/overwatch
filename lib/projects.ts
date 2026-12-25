@@ -432,7 +432,7 @@ export async function projectDetail(id: string) {
     links: JSON.parse(row.links_json),
     environments: JSON.parse(row.environments_json),
     features: features.filter((feature) => String(feature.kind) !== "idea"),
-    ideas: features.filter((feature) => String(feature.kind) === "idea" || String(feature.status) === "potential"),
+    ideas: features.filter((feature) => String(feature.kind) === "idea"),
     activity: snapshot.activity.filter((item) => !item.repo || repos.includes(item.repo)).slice(0, 12),
     metrics: {
       openPrs: snapshot.pulls.filter((pull) => repos.includes(pull.repo)).length,

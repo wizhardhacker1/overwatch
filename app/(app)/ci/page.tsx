@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Sparkline } from "@/components/charts";
+import { CicdControl } from "@/components/CicdControl";
 import { DataSourceBadge } from "@/components/HelpLink";
 
 export default function CiPage() {
@@ -12,6 +13,7 @@ export default function CiPage() {
   const [logs, setLogs] = useState("");
   const [selected, setSelected] = useState<any>(null);
   const [loadError, setLoadError] = useState("");
+  const [tab, setTab] = useState("Overview");
 
   async function load() {
     const response = await fetch("/api/pipeline", { credentials: "same-origin" });
@@ -71,6 +73,12 @@ export default function CiPage() {
   }
   const durations = data.runs.map((run: any) => Math.round((run.durationMs ?? 0) / 1000));
   const passSeries = data.runs.map((run: any) => (run.conclusion === "success" ? 1 : 0));
+  const bottlenecks = data.runs
+    .flatMap((run: any) => run.stages ?? [])
+    .filter((stage: any) => stage.elapsedMs != null)
+    .map((stage: any) => ({ name: stage.name, ms: Number(stage.elapsedMs) }))
+    .sort((a: { ms: number }, b: { ms: number }) => b.ms - a.ms)
+    .slice(0, 6);
 
   return (
     <>
@@ -86,10 +94,12 @@ export default function CiPage() {
       </div>
       <DataSourceBadge source={data.source} error={data.error} />
       {data.source === "sample" ? <div className="banner">Sample pipeline telemetry. Connect GitHub for live workflow jobs and steps.</div> : null}
+      <CicdControl tab={tab} onTab={setTab} dora={audit?.dora ?? null} bottlenecks={bottlenecks} />
+      {tab === "Security" || tab === "Overview" ? (
       <section className="panel">
         <div className="kicker">CI/CD CAPABILITIES</div>
         <p className="muted">Detected from repository workflow files. Missing means the inspected YAML does not show that practice.</p>
-        {audit?.dora ? (
+        {tab === "Overview" ? null : audit?.dora ? (
           <p className="muted">
             {audit.source === "sample" ? "Sample DORA" : "DORA"} · deploy {audit.dora.deploymentFrequency ?? "n/a"}/day · lead {audit.dora.leadTimeHours ?? "n/a"}h · change fail {audit.dora.changeFailureRate ?? "n/a"}% · MTTR {audit.dora.mttrHours ?? "n/a"}h
           </p>
@@ -108,13 +118,20 @@ export default function CiPage() {
             ))}
           </tbody>
         </table>
-        <div className="stack">
+        {tab === "Security" && assistText ? <pre className="log-view">{assistText}</pre> : null}
+      </section>
+      ) : null}
+      {tab === "Assist" ? (
+        <section className="panel">
+          <div className="kicker">ON-CLICK AI HELPER</div>
           <textarea value={yamlRequest} onChange={(event) => setYamlRequest(event.target.value)} placeholder="Describe a workflow to draft" />
           <button className="ghost" type="button" onClick={() => assist("yaml")}>Draft workflow YAML</button>
           {selected ? <button className="ghost" type="button" onClick={() => assist("troubleshoot", selected)}>Troubleshoot selected failure</button> : null}
           {assistText ? <pre className="log-view">{assistText}</pre> : null}
-        </div>
-      </section>
+        </section>
+      ) : null}
+      {tab === "Overview" ? (
+      <>
       <section className="grid-stats">
         <article className="panel">
           <div className="kicker">PASS RATE TREND</div>
@@ -181,6 +198,8 @@ export default function CiPage() {
           <div className="kicker">READ-ONLY LOGS · {selected.repo}</div>
           <pre className="log-view">{logs}</pre>
         </section>
+      ) : null}
+      </>
       ) : null}
     </>
   );

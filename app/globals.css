@@ -118,6 +118,9 @@ button { cursor: pointer; }
 .nav-collapsed { --nav-width: 76px; }
 .nav-collapsed .nav-label, .nav-collapsed .nav a span, .nav-collapsed .brand div, .nav-collapsed .nav-foot div { display: none; }
 .nav-collapsed .nav a { justify-content: center; }
+.ci-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.ci-tabs button { background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; color: var(--text-muted); }
+.ci-tabs button.active { background: var(--panel-2); color: var(--text); border-color: var(--border-strong); }
 .project-tabs { display: flex; gap: 8px; }
 .project-tabs a { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
 .project-tabs a.active { border-color: var(--border-strong); color: var(--text); }

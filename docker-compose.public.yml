@@ -7,6 +7,7 @@ services:
       OVERWATCH_PUBLIC: "1"
     networks:
       - backend
+      - egress
 
   caddy:
     build:
@@ -44,6 +45,7 @@ networks:
   frontend:
   backend:
     internal: true
+  egress:
 
 volumes:
   caddy-data:

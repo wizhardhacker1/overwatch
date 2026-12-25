@@ -131,6 +131,14 @@ describe("public https setup", () => {
     expect(env).toContain("OVERWATCH_DOMAIN=203.0.113.44.sslip.io");
   });
 
+  it("keeps public-mode port 3000 unpublished and gives the app an egress network", () => {
+    const compose = fs.readFileSync(path.join(process.cwd(), "docker-compose.public.yml"), "utf8");
+    expect(compose).toContain("ports: !override []");
+    expect(compose).toMatch(/backend:\n\s+internal: true/);
+    expect(compose).toMatch(/overwatch:[\s\S]*networks:\n\s+- backend\n\s+- egress/);
+    expect(compose).toMatch(/caddy:[\s\S]*networks:\n\s+- frontend\n\s+- backend/);
+  });
+
   it("rejects Caddyfile injection in the allowlist", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ow-public-"));
     const envFile = path.join(dir, ".env");

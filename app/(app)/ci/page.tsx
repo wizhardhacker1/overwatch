@@ -91,7 +91,7 @@ export default function CiPage() {
         <p className="muted">Detected from repository workflow files. Missing means the inspected YAML does not show that practice.</p>
         {audit?.dora ? (
           <p className="muted">
-            DORA · deploy {audit.dora.deploymentFrequency ?? "n/a"}/day · lead {audit.dora.leadTimeHours ?? "n/a"}h · change fail {audit.dora.changeFailureRate ?? "n/a"}%
+            {audit.source === "sample" ? "Sample DORA" : "DORA"} · deploy {audit.dora.deploymentFrequency ?? "n/a"}/day · lead {audit.dora.leadTimeHours ?? "n/a"}h · change fail {audit.dora.changeFailureRate ?? "n/a"}% · MTTR {audit.dora.mttrHours ?? "n/a"}h
           </p>
         ) : null}
         <table>

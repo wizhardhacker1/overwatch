@@ -127,11 +127,12 @@ async function loadRepoWorkflowText(owner: string, repo: string, fetchImpl: type
 export async function auditCicdCapabilities(fetchImpl: typeof fetch = fetch) {
   const userId = currentUser()?.id ?? "anon";
   if (!getGithubTokenForUser()) {
+    const ops = await getOpsSnapshot(fetchImpl);
     return {
       source: "sample" as const,
       repos: [],
       capabilities: detectCapabilities({ workflowFiles: [], workflowText: "", repoFiles: [], hasPipelineTelemetry: false }),
-      dora: null,
+      dora: ops.dora,
     };
   }
   return cached(`cicd-capabilities:${userId}`, cacheTtlMs(), async () => {

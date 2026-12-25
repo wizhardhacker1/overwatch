@@ -105,7 +105,7 @@ function openAiCompatible(id: LlmProviderId, label: string, defaultBaseUrl: stri
 
 function resolveBase(id: LlmProviderId, fallback: string): string {
   const override = llmBaseUrlFromEnv();
-  if (override) return assertSafeBaseUrl(override, id === "ollama" || id === "openai_compatible");
+  if (override) return assertSafeBaseUrl(override, true);
   return assertSafeBaseUrl(fallback, id === "ollama");
 }
 

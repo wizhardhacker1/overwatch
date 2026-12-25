@@ -1,4 +1,4 @@
-import { cacheTtlMs } from "./env";
+import { cacheTtlMs, githubApiBase } from "./env";
 import { cached } from "./cache";
 import { currentUser } from "./request-context";
 import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
@@ -17,8 +17,6 @@ import {
 } from "./pipeline";
 import { samplePipelines } from "./sample-pipeline";
 import { loadProducts } from "./registry";
-
-const GITHUB_API = "https://api.github.com";
 
 async function ghJson(pathname: string, fetchImpl: typeof fetch) {
   return githubJson(pathname, fetchImpl);
@@ -104,7 +102,7 @@ export async function fetchJobLogs(repo: string, jobId: number, fetchImpl: typeo
   const owner = getGithubLoginForUser();
   if (!owner) throw new Error("no owner");
   const token = getGithubTokenForUser();
-  const response = await fetchImpl(`${GITHUB_API}/repos/${owner}/${repo}/actions/jobs/${jobId}/logs`, {
+  const response = await fetchImpl(`${githubApiBase()}/repos/${owner}/${repo}/actions/jobs/${jobId}/logs`, {
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,

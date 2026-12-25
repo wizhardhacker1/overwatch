@@ -1,3 +1,4 @@
+import { githubApiBase } from "./env";
 import { decryptSecret, encryptSecret } from "./crypto-secret";
 import { getDb } from "./store";
 import { requireUserId } from "./request-context";
@@ -80,7 +81,7 @@ export function saveLlmKey(key: string) {
 }
 
 export async function validateGithubToken(token: string, fetchImpl: typeof fetch = fetch): Promise<{ login: string }> {
-  const response = await fetchImpl("https://api.github.com/user", {
+  const response = await fetchImpl(`${githubApiBase()}/user`, {
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,

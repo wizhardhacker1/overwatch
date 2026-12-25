@@ -11,7 +11,7 @@ function seriesPoints(values: number[], width: number, height: number, pad = 4) 
 
 export function Sparkline({
   values,
-  tone = "cyan",
+  tone = "white",
   label,
 }: {
   values: number[];
@@ -73,7 +73,7 @@ export function BarChart({
   );
 }
 
-export function AreaChart({ values, tone = "cyan" }: { values: number[]; tone?: PaletteName }) {
+export function AreaChart({ values, tone = "white" }: { values: number[]; tone?: PaletteName }) {
   return <Sparkline values={values} tone={tone} label="Area trend" />;
 }
 
@@ -116,7 +116,7 @@ export function DonutChart({
   );
 }
 
-export function Gauge({ value, label, tone = "cyan" }: { value: number; label: string; tone?: PaletteName }) {
+export function Gauge({ value, label, tone = "white" }: { value: number; label: string; tone?: PaletteName }) {
   const clamped = Math.max(0, Math.min(100, value));
   const color = paletteColor(tone);
   const radius = 34;

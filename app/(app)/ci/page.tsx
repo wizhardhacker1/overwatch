@@ -122,7 +122,7 @@ export default function CiPage() {
         </article>
         <article className="panel">
           <div className="kicker">DURATION TREND (S)</div>
-          <Sparkline values={durations.length ? durations : [0]} tone="cyan" />
+          <Sparkline values={durations.length ? durations : [0]} tone="white" />
         </article>
         <article className="panel">
           <div className="kicker">ACTIVE RUNS</div>

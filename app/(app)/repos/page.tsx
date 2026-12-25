@@ -23,7 +23,7 @@ export default function ReposPage() {
             <div className="dim">
               PRs {repo.openPrs} · fails {repo.failedRuns} · alerts {repo.alerts}
             </div>
-            <Sparkline values={repo.activity7d} tone={repo.status === "healthy" ? "green" : repo.status === "at_risk" ? "amber" : "cyan"} />
+            <Sparkline values={repo.activity7d} tone={repo.status === "healthy" ? "green" : repo.status === "at_risk" ? "amber" : "white"} />
           </article>
         ))}
       </div>

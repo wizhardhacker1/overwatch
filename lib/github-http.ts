@@ -1,7 +1,6 @@
+import { githubApiBase } from "./env";
 import { currentUser } from "./request-context";
 import { getGithubTokenForUser } from "./secrets";
-
-const GITHUB_API = "https://api.github.com";
 
 export type GithubRateLimit = {
   remaining: number | null;
@@ -47,7 +46,7 @@ export async function githubJson(
     "User-Agent": "overwatch-dashboard",
   };
   if (prior?.etag) headers["If-None-Match"] = prior.etag;
-  const response = await fetchImpl(`${GITHUB_API}${pathname}`, { headers, cache: "no-store" });
+  const response = await fetchImpl(`${githubApiBase()}${pathname}`, { headers, cache: "no-store" });
   rememberRateLimit(response);
   if (response.status === 304 && prior) {
     return { ok: prior.ok, status: prior.status, json: prior.json };

@@ -165,10 +165,13 @@ export async function auditCicdCapabilities(fetchImpl: typeof fetch = fetch) {
       }).map((row) => {
         const configured = repos.filter((repo) => repo.capabilities.find((item) => item.id === row.id)?.status === "configured").length;
         if (row.status === "observed" || row.status === "unknown") return row;
+        const match = repos
+          .map((repo) => repo.capabilities.find((item) => item.id === row.id))
+          .find((item) => item?.status === (configured > 0 ? "configured" : "missing"));
         return {
           ...row,
           status: configured > 0 ? ("configured" as const) : ("missing" as const),
-          evidence: `${configured}/${repos.length} inspected repos. ${row.evidence}`,
+          evidence: `${configured}/${repos.length} inspected repos. ${match?.evidence ?? row.evidence}`,
         };
       }),
       dora: ops.source === "live" ? ops.dora : null,

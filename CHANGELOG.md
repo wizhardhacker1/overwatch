@@ -7,6 +7,7 @@
 - Public HTTPS keeps the app off published port 3000 and restores outbound DNS and internet access for GitHub and provider checks.
 - Page loads reuse a derived encryption key, coalesce in-flight GitHub fetches, and load repository data with a concurrency limit.
 - On-click project analysis, a working Add to roadmap action, a CI/CD capability matrix, and the SpaceX black/white palette.
+- UI chrome, icons, buttons, and charts use the SpaceX black and white palette, with muted pass/fail colors only.
 
 ## v1.0.0 — 2026-12-24
 

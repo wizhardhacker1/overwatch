@@ -178,7 +178,7 @@ export default function ProjectDetailPage() {
       <section className="grid-stats">
         <article className="panel"><div className="kicker">HEALTH</div><div className="value">{data.health}</div></article>
         <article className="panel"><div className="kicker">VERSION</div><div className="value">{data.version ?? "n/a"}</div></article>
-        <article className="panel"><div className="kicker">OPEN PRS</div><div className="value">{data.metrics.openPrs}</div><Sparkline values={[1, data.metrics.openPrs, data.metrics.failedRuns + 1]} tone="blue" /></article>
+        <article className="panel"><div className="kicker">OPEN PRS</div><div className="value">{data.metrics.openPrs}</div><Sparkline values={[1, data.metrics.openPrs, data.metrics.failedRuns + 1]} tone="white" /></article>
         <article className="panel"><div className="kicker">CI PASS</div><Gauge value={data.metrics.passRate ?? 0} label="PASS" tone="green" /></article>
       </section>
       <section className="layout-balance">
@@ -254,7 +254,7 @@ export default function ProjectDetailPage() {
       </section>
       <section className="panel">
         <div className="kicker">SCOPED METRICS</div>
-        <BarChart values={[data.metrics.openPrs, data.metrics.failedRuns, data.metrics.alerts]} labels={["PRs", "Fails", "Bugs"]} tone="cyan" />
+        <BarChart values={[data.metrics.openPrs, data.metrics.failedRuns, data.metrics.alerts]} labels={["PRs", "Fails", "Bugs"]} tone="white" />
       </section>
       <section className="panel">
         <div className="kicker">IDEAS BACKLOG</div>

@@ -1,18 +1,19 @@
 export const PALETTE = {
-  cyan: "#22D3EE",
-  blue: "#3B82F6",
-  green: "#22C55E",
-  amber: "#F59E0B",
-  red: "#EF4444",
-  violet: "#A855F7",
-  magenta: "#EC4899",
+  cyan: "#FFFFFF",
+  blue: "#d5dbe0",
+  green: "#7d9a78",
+  amber: "#b59a62",
+  red: "#b56b6b",
+  violet: "#aeb6bd",
+  magenta: "#d5dbe0",
+  white: "#FFFFFF",
 } as const;
 
 export type PaletteName = keyof typeof PALETTE;
 
-export const SERIES_COLORS = [PALETTE.cyan, PALETTE.blue, PALETTE.green, PALETTE.amber, PALETTE.violet, PALETTE.magenta, PALETTE.red];
+export const SERIES_COLORS = [PALETTE.white, PALETTE.blue, PALETTE.green, PALETTE.amber, PALETTE.red, PALETTE.violet, PALETTE.magenta];
 
-export function paletteColor(name: PaletteName | undefined, fallback: PaletteName = "cyan"): string {
+export function paletteColor(name: PaletteName | undefined, fallback: PaletteName = "white"): string {
   return PALETTE[name ?? fallback];
 }
 
@@ -45,5 +46,5 @@ export function toneForStatus(status: string): PaletteName {
   if (value === "failed" || value === "failure" || value === "bad") return "red";
   if (value === "queued") return "blue";
   if (value === "running" || value === "in_progress" || value === "warn" || value === "at_risk") return "amber";
-  return "cyan";
+  return "white";
 }

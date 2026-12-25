@@ -70,7 +70,7 @@ export default function OverviewPage() {
       <section className="grid-stats">
         <article className="panel">
           <div className="kicker">RELEASE READINESS</div>
-          <Gauge value={command?.quality?.find((item: any) => item.id === "ready")?.value ?? 0} label="READY" tone="cyan" />
+          <Gauge value={command?.quality?.find((item: any) => item.id === "ready")?.value ?? 0} label="READY" tone="white" />
         </article>
         <article className="panel">
           <div className="kicker">SPRINT RING</div>
@@ -84,7 +84,7 @@ export default function OverviewPage() {
         <article className="panel">
           <div className="kicker">OPEN PRS</div>
           <CountUp value={data.stats.openPrs} />
-          <Sparkline values={data.stats.sparkPrs} tone="blue" />
+          <Sparkline values={data.stats.sparkPrs} tone="white" />
         </article>
       </section>
       <section className="panel">
@@ -147,7 +147,7 @@ function Metric({ metric }: { metric: any }) {
       <div className={`delta ${improved ? "up" : "down"}`}>
         {delta == null ? "no prior" : `${delta > 0 ? "+" : ""}${delta} vs prior`}
       </div>
-      <Sparkline values={metric.trend?.length ? metric.trend : [0]} tone={metric.tone === "red" ? "red" : metric.tone === "amber" ? "amber" : metric.tone === "green" ? "green" : "cyan"} />
+      <Sparkline values={metric.trend?.length ? metric.trend : [0]} tone={metric.tone === "red" ? "red" : metric.tone === "amber" ? "amber" : metric.tone === "green" ? "green" : "white"} />
     </article>
   );
 }

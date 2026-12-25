@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Side nav keeps a single Roadmap link. Per-app roadmaps stay on the global Roadmap page, project Roadmap tabs, and a compact app switcher.
+
 ## v1.0.0 — 2026-12-24
 
 First release of Overwatch, the delivery command center for engineering managers, Scrum Masters, and DevOps.

@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { RoadmapBoard } from "@/components/RoadmapBoard";
 import { DataSourceBadge } from "@/components/HelpLink";
 
 export default function ProjectRoadmapPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const [data, setData] = useState<any>(null);
+  const [apps, setApps] = useState<Array<{ id: string; name: string }>>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -18,6 +20,12 @@ export default function ProjectRoadmapPage() {
         setData(await res.json());
       })
       .catch(() => setError("Project roadmap not found."));
+    fetch("/api/projects", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : { projects: [] }))
+      .then((payload) =>
+        setApps((payload.projects ?? []).map((project: { id: string; name: string }) => ({ id: project.id, name: project.name }))),
+      )
+      .catch(() => setApps([]));
   }, [params.id]);
 
   if (error) return <p className="banner">{error}</p>;
@@ -31,8 +39,27 @@ export default function ProjectRoadmapPage() {
         <span>/</span>
         <span aria-current="page">Roadmap</span>
       </nav>
-      <p className="kicker">PROJECT ROADMAP</p>
-      <h2>{data.project.name}</h2>
+      <div className="roadmap-toolbar">
+        <div>
+          <p className="kicker">PROJECT ROADMAP</p>
+          <h2>{data.project.name}</h2>
+        </div>
+        <label className="app-switcher">
+          App
+          <select
+            aria-label="Switch app roadmap"
+            value={params.id}
+            onChange={(event) => router.push(`/projects/${event.target.value}/roadmap`)}
+          >
+            {apps.some((app) => app.id === params.id) ? null : <option value={params.id}>{data.project.name}</option>}
+            {apps.map((app) => (
+              <option key={app.id} value={app.id}>
+                {app.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <nav className="project-tabs" aria-label="Project">
         <Link href={`/projects/${params.id}`}>Overview</Link>
         <Link href={`/projects/${params.id}/roadmap`} className="active" aria-current="page">Roadmap</Link>

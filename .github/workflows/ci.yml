@@ -44,3 +44,39 @@ jobs:
         run: docker build -f Dockerfile.caddy -t overwatch-caddy:ci .
       - name: caddy image trivy
         run: trivy image --severity CRITICAL,HIGH,MEDIUM,LOW --exit-code 1 --ignore-unfixed=false overwatch-caddy:ci
+      - name: public mode egress
+        run: |
+          cat > .env <<'EOF'
+          OVERWATCH_ENCRYPTION_KEY=ci-overwatch-encryption-key-32chars
+          SESSION_SECRET=ci-session-secret-value-32chars!!
+          ENROLLMENT_SECRET=ci-enroll-secret
+          OVERWATCH_ADMIN_USER=admin
+          OVERWATCH_ADMIN_PASSWORD=ci-admin-password-12
+          OVERWATCH_DATA_DIR=/data
+          OVERWATCH_PUBLIC=1
+          OVERWATCH_DOMAIN=localhost
+          EOF
+          mkdir -p caddy
+          cat > caddy/Caddyfile <<'EOF'
+          {
+            admin off
+            http_port 8080
+            https_port 8443
+          }
+          localhost {
+            tls internal
+            reverse_proxy overwatch:3000 {
+              header_up Host {host}
+              header_up X-Overwatch-Proxy caddy
+            }
+          }
+          EOF
+          docker compose -p overwatch-ci --env-file .env -f docker-compose.yml -f docker-compose.public.yml up --build -d
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+            if docker compose -p overwatch-ci -f docker-compose.yml -f docker-compose.public.yml exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+              break
+            fi
+            sleep 2
+          done
+          OVERWATCH_COMPOSE_PROJECT=overwatch-ci bash scripts/check-public-egress.sh
+          docker compose -p overwatch-ci -f docker-compose.yml -f docker-compose.public.yml down -v

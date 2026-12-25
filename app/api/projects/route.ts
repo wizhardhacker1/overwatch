@@ -8,8 +8,7 @@ export async function GET(request: Request) {
   return withSessionUser(gate, async () => {
     await discoverProjects();
     const rows = listVisibleProjects();
-    const projects = [];
-    for (const row of rows) projects.push(await projectCard(row));
+    const projects = await Promise.all(rows.map((row) => projectCard(row)));
     return Response.json({ projects }, { headers: { "cache-control": "no-store" } });
   });
 }

@@ -40,12 +40,16 @@ export default function DeliveryPage() {
           <Kpi label="REVIEW" value={d.cycle.reviewHours ?? "N/A"} />
           <Kpi label="MERGE" value={d.cycle.mergeHours ?? "N/A"} />
         </div>
-        <Sparkline values={[d.deploymentFrequency, d.leadTimeHours ?? 0, d.changeFailureRate ?? 0, d.mttrHours ?? 0]} tone="cyan" />
+        <div className="chart-frame">
+          <Sparkline values={[d.deploymentFrequency, d.leadTimeHours ?? 0, d.changeFailureRate ?? 0, d.mttrHours ?? 0]} tone="cyan" />
+        </div>
+        <div className="chart-frame">
         <BarChart
           values={[d.cycle.codingHours ?? 0, d.cycle.pickupHours ?? 0, d.cycle.reviewHours ?? 0, d.cycle.mergeHours ?? 0]}
           labels={["Code", "Pickup", "Review", "Merge"]}
           tone="violet"
         />
+        </div>
       </section>
     </>
   );

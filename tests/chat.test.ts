@@ -73,7 +73,7 @@ describe("chat and LLM settings", () => {
     for await (const chunk of result.stream!) text += chunk;
     expect(text).toContain("legacy-auth failed");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(String(fetchImpl.mock.calls[0]?.[0])).toBe("https://api.x.ai/v1/chat/completions");
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toBe("https://api.grok.com/v1/chat/completions");
     const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body ?? "{}")) as { max_tokens?: number; messages?: Array<{ role: string }> };
     expect(body.max_tokens).toBe(160);
     expect(body.messages?.[0]?.role).toBe("system");

@@ -81,6 +81,38 @@ function Test-Preflight {
   }
 }
 
+function Read-Hidden([string]$Label) {
+  if ($Label) { Write-Host -NoNewline $Label }
+  $secure = Read-Host -AsSecureString
+  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+  try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+}
+
+$script:PasswordEntered = $false
+
+function Read-InteractiveSetup {
+  if ($env:OVERWATCH_SETUP_NONINTERACTIVE -eq "1") { return }
+  if ([Console]::IsInputRedirected) { return }
+  $username = Read-Host "Admin username [admin]"
+  if (-not $username) { $username = "admin" }
+  $password = Read-Hidden "Admin password (min 12 chars): "
+  $confirm = Read-Hidden "Confirm admin password: "
+  if ($password -ne $confirm) { throw "Passwords did not match." }
+  if ($password.Length -lt 12) { throw "Admin password must be at least 12 characters." }
+  if (-not (Select-String -Path $EnvFile -Pattern "^OVERWATCH_ADMIN_USER=" -Quiet)) {
+    Ensure-Var "OVERWATCH_ADMIN_USER" $username
+  }
+  if (-not (Select-String -Path $EnvFile -Pattern "^OVERWATCH_ADMIN_PASSWORD=" -Quiet)) {
+    Ensure-Var "OVERWATCH_ADMIN_PASSWORD" $password
+    $script:PasswordEntered = $true
+  }
+  $llm = Read-Hidden "Optional xAI API key (leave blank to skip): "
+  if ($llm) { Ensure-Var "XAI_API_KEY" $llm }
+  $gh = Read-Hidden "Optional GitHub token (leave blank to skip): "
+  if ($gh) { Ensure-Var "GITHUB_TOKEN" $gh }
+}
+
 function Write-EnvFile {
   if (-not (Test-Path $EnvFile)) {
     New-Item -Path $EnvFile -ItemType File | Out-Null
@@ -88,6 +120,7 @@ function Write-EnvFile {
   Ensure-Var "OVERWATCH_ENCRYPTION_KEY" (New-Secret)
   Ensure-Var "SESSION_SECRET" (New-Secret)
   Ensure-Var "ENROLLMENT_SECRET" (New-Secret)
+  Read-InteractiveSetup
   Ensure-Var "OVERWATCH_ADMIN_USER" "admin"
   if (-not (Select-String -Path $EnvFile -Pattern "^OVERWATCH_ADMIN_PASSWORD=" -Quiet)) {
     Ensure-Var "OVERWATCH_ADMIN_PASSWORD" (New-Secret)
@@ -119,4 +152,15 @@ if ($ComposeCmd.Count -eq 1) {
 } else {
   & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile up --build -d
 }
+$adminUser = "admin"
+if (Test-Path $EnvFile) {
+  $line = Select-String -Path $EnvFile -Pattern "^OVERWATCH_ADMIN_USER=" | Select-Object -First 1
+  if ($line) { $adminUser = ($line.Line -split "=", 2)[1] }
+}
 Write-Host "Overwatch is starting on http://localhost:3000"
+Write-Host "Admin username: $adminUser"
+if ($script:PasswordEntered) {
+  Write-Host "Admin password: the password you just entered. It is stored in $EnvFile."
+} else {
+  Write-Host "Admin password is stored in $EnvFile. It is not printed here."
+}

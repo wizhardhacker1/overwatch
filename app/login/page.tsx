@@ -31,7 +31,8 @@ export default function LoginPage() {
       setError("Sign-in failed.");
       return;
     }
-    router.push("/");
+    const next = await response.json().catch(() => ({}));
+    router.push(next.wizardCompleted ? "/" : "/wizard");
     router.refresh();
   }
 

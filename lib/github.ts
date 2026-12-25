@@ -183,6 +183,11 @@ async function loadLiveSnapshot(fetchImpl: FetchLike): Promise<DashboardSnapshot
 export async function fetchLatestRelease(fullName: string, fetchImpl: FetchLike = fetch): Promise<string | null> {
   if (useSampleData() || !getGithubTokenForUser()) return "v0.0.0-sample";
   if (!/^[\w.-]+\/[\w.-]+$/.test(fullName)) return null;
+  const userId = currentUser()?.id ?? "anon";
+  return cached(`release:${userId}:${fullName}`, cacheTtlMs(), () => loadLatestRelease(fullName, fetchImpl));
+}
+
+async function loadLatestRelease(fullName: string, fetchImpl: FetchLike): Promise<string | null> {
   const result = await ghFetch(`/repos/${fullName}/releases/latest`, fetchImpl);
   if (result.ok && result.json && typeof result.json === "object") {
     const tag = (result.json as { tag_name?: string }).tag_name;

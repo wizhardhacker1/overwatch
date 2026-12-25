@@ -26,7 +26,7 @@ export function Sparkline({
   const area = `0,${height} ${line} ${width},${height}`;
   const gradId = `spark-${tone}-${values.join("-").slice(0, 24)}`;
   return (
-    <svg className="chart spark" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? `${tone} trend`}>
+    <svg className="chart spark" width="100%" height="48" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={label ?? `${tone} trend`}>
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.45" />

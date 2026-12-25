@@ -1,10 +1,14 @@
-import { getPublicSecrets, saveGithubToken, saveLlmKey, validateGithubToken } from "./secrets";
+import { getLlmKeyForUser, getPublicSecrets, saveGithubToken, saveLlmKey, validateGithubToken } from "./secrets";
 import { userKvGet, userKvSet } from "./store";
 import { listProviderStatus } from "./llm/providers";
 import { setLlmSettings } from "./llm/settings";
+import { mapProviderFailure, mapProviderStatus, modelsFromBody } from "./llm/connect";
 
 export const GITHUB_TOKEN_URL =
   "https://github.com/settings/personal-access-tokens/new?name=Overwatch&description=Read-only%20Overwatch%20dashboard&contents=read&metadata=read&pull_requests=read&actions=read";
+export const XAI_KEY_URL = "https://console.x.ai/";
+export const BITBUCKET_TOKEN_URL = "https://bitbucket.org/account/settings/app-passwords/";
+export const JIRA_TOKEN_URL = "https://id.atlassian.com/manage-profile/security/api-tokens";
 
 export function wizardState() {
   return {
@@ -13,6 +17,16 @@ export function wizardState() {
     secrets: getPublicSecrets(),
     providers: listProviderStatus(),
     githubTokenUrl: GITHUB_TOKEN_URL,
+    xaiKeyUrl: XAI_KEY_URL,
+    bitbucketTokenUrl: BITBUCKET_TOKEN_URL,
+    jiraTokenUrl: JIRA_TOKEN_URL,
+    llm: {
+      provider: userKvGet("llm_provider"),
+      model: userKvGet("llm_model"),
+      models: (userKvGet("llm_models") ?? "").split(",").filter(Boolean),
+      lastError: userKvGet("llm_last_error"),
+    },
+    githubError: userKvGet("github_last_error"),
   };
 }
 
@@ -26,6 +40,13 @@ export function completeWizard() {
   userKvSet("wizard_step", "4");
 }
 
+function modelsUrl(provider: string): string {
+  if (provider === "openai") return "https://api.openai.com/v1/models";
+  if (provider === "anthropic") return "https://api.anthropic.com/v1/models";
+  if (provider === "ollama") return "http://127.0.0.1:11434/v1/models";
+  return "https://api.grok.com/v1/models";
+}
+
 export async function testGithubConnection(token: string, fetchImpl: typeof fetch = fetch) {
   try {
     const { login } = await validateGithubToken(token, fetchImpl);
@@ -35,55 +56,77 @@ export async function testGithubConnection(token: string, fetchImpl: typeof fetc
         Authorization: `Bearer ${token}`,
         "User-Agent": "overwatch-dashboard",
       },
+      signal: AbortSignal.timeout(15000),
     });
     if (repos.status === 403) {
-      return { ok: false, error: "GitHub rate-limited this token. Wait a minute and try again." };
+      const error = "GitHub rate-limited this token. Wait a minute and try again.";
+      userKvSet("github_last_error", error);
+      return { ok: false, error };
     }
     if (repos.status === 401) {
-      return { ok: false, error: "GitHub rejected that token. Create a new fine-grained token and paste it again." };
+      const error = "GitHub rejected that token. Create a new fine-grained token and paste it again.";
+      userKvSet("github_last_error", error);
+      return { ok: false, error };
     }
     if (!repos.ok) {
-      return { ok: false, error: "GitHub accepted the token but could not list repositories. Check that Contents and Metadata are set to Read." };
+      const error = "GitHub accepted the token but could not list repositories. Check that Contents and Metadata are set to Read.";
+      userKvSet("github_last_error", error);
+      return { ok: false, error };
     }
     const list = (await repos.json()) as Array<{ full_name?: string }>;
     saveGithubToken(token, login);
+    userKvSet("github_last_error", "");
     return { ok: true, login, repos: list.map((repo) => repo.full_name).filter(Boolean).slice(0, 5) };
-  } catch {
-    return { ok: false, error: "Could not reach GitHub with that token. Check the token and try again." };
+  } catch (error) {
+    const mapped = mapProviderFailure(error, token);
+    const message = mapped.code === "network" ? "Could not reach GitHub. Check the token and network, then try again." : mapped.error.replace("AI provider", "GitHub");
+    userKvSet("github_last_error", message);
+    return { ok: false, error: message };
   }
 }
 
 export async function testLlmConnection(provider: string, key: string, fetchImpl: typeof fetch = fetch) {
-  try {
-    setLlmSettings({ provider });
-    if (key) saveLlmKey(key);
-    const base =
-      provider === "openai"
-        ? "https://api.openai.com/v1/models"
-        : provider === "anthropic"
-          ? "https://api.anthropic.com/v1/models"
-          : provider === "ollama"
-            ? "http://127.0.0.1:11434/v1/models"
-            : "https://api.x.ai/v1/models";
-    const headers: Record<string, string> = { Accept: "application/json" };
-    if (provider === "anthropic") {
-      headers["x-api-key"] = key;
-      headers["anthropic-version"] = "2023-06-01";
-    } else if (key) {
-      headers.Authorization = `Bearer ${key}`;
-    }
-    const response = await fetchImpl(base, { headers });
-    if (response.status === 401 || response.status === 403) {
-      return { ok: false, error: "The AI provider rejected that key. Check the key and try again." };
-    }
-    if (response.status === 429) {
-      return { ok: false, error: "The AI provider rate-limited this key. Wait and try again." };
-    }
-    if (!response.ok && provider !== "ollama") {
-      return { ok: false, error: "The AI provider did not accept the connection test." };
-    }
-    return { ok: true, provider };
-  } catch {
-    return { ok: false, error: "Could not reach the AI provider. Check the key and network, then try again." };
+  const probeKey = key || getLlmKeyForUser() || "";
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (provider === "anthropic") {
+    headers["x-api-key"] = probeKey;
+    headers["anthropic-version"] = "2023-06-01";
+  } else if (probeKey) {
+    headers.Authorization = `Bearer ${probeKey}`;
   }
+
+  const urls = provider === "xai" || provider === "openai_compatible" || !provider
+    ? ["https://api.grok.com/v1/models", "https://api.x.ai/v1/models"]
+    : [modelsUrl(provider)];
+
+  let lastFailure = mapProviderFailure(new Error("no response"), probeKey);
+  for (const url of urls) {
+    try {
+      const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(15000) });
+      const text = await response.text();
+      if (!response.ok && !(provider === "ollama" && response.status < 500)) {
+        lastFailure = mapProviderStatus(response.status, text, probeKey);
+        if (lastFailure.code === "unauthorized" || response.status === 403 || response.status === 429) {
+          userKvSet("llm_last_error", lastFailure.error);
+          return lastFailure;
+        }
+        continue;
+      }
+      let models: string[] = [];
+      try {
+        models = modelsFromBody(JSON.parse(text));
+      } catch {
+        models = [];
+      }
+      if (key) saveLlmKey(key);
+      setLlmSettings({ provider: provider || "xai" });
+      userKvSet("llm_models", models.join(","));
+      userKvSet("llm_last_error", "");
+      return { ok: true, provider: provider || "xai", models, endpoint: url };
+    } catch (error) {
+      lastFailure = mapProviderFailure(error, probeKey);
+    }
+  }
+  userKvSet("llm_last_error", lastFailure.error);
+  return lastFailure;
 }

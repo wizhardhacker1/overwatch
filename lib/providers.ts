@@ -98,6 +98,16 @@ export async function fetchBitbucketSnapshot(fetchImpl: typeof fetch = fetch) {
 export async function fetchJiraSprint(fetchImpl: typeof fetch = fetch) {
   const creds = getJiraAuth();
   if (!creds) return null;
+  const { cached } = await import("./cache");
+  const { cacheTtlMs } = await import("./env");
+  const { currentUser } = await import("./request-context");
+  return cached(`jira:${currentUser()?.id ?? "anon"}`, cacheTtlMs(), () => loadJiraSprint(creds, fetchImpl));
+}
+
+async function loadJiraSprint(
+  creds: { email: string; token: string; base: string },
+  fetchImpl: typeof fetch,
+) {
   const auth = Buffer.from(`${creds.email}:${creds.token}`).toString("base64");
   const boards = await fetchImpl(`${creds.base}/rest/agile/1.0/board?maxResults=5`, {
     headers: { Authorization: `Basic ${auth}`, Accept: "application/json" },

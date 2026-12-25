@@ -1,0 +1,18 @@
+# Changelog
+
+## v1.0.0 — 2026-12-24
+
+First release of Overwatch, the delivery command center for engineering managers, Scrum Masters, and DevOps.
+
+### Added
+
+- Username/password auth, admin and user roles, encrypted per-user credentials, CSRF, login lockout, and first-run setup.
+- Overview, Delivery, Quality, Sprint, Health, CI/CD, Roadmap, Apps, Repos, Pull Requests, Security, Agents, Utilization, Chat, Wizard, Profile, Users, and Settings.
+- Projects grid and per-project pages with features, ideas voting, timeline, and scoped metrics.
+- Token-lean Ask Overwatch chat with direct metric answers, compact context, cache, and optional daily token budgets.
+- Mission-control visual system, original logo, self-hosted fonts, and colored charts.
+- Docker image, setup scripts, GitHub Actions CI, and vulnerability gates.
+
+### Security
+
+- AES-256-GCM secrets, SSRF allowlists, webhook HMAC and replay protection, and per-user data isolation.

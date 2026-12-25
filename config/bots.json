@@ -1,0 +1,28 @@
+{
+  "bots": [
+    {
+      "id": "elon",
+      "name": "Elon",
+      "role": "AI coding bot",
+      "githubLogins": ["cursor", "cursoragent", "cursor[bot]", "elon"],
+      "branchPrefixes": ["cursor/", "elon/"],
+      "secretEnv": "WEBHOOK_SECRET_ELON"
+    },
+    {
+      "id": "mochi",
+      "name": "Mochi",
+      "role": "Review and triage bot",
+      "githubLogins": ["mochi", "mochi[bot]"],
+      "branchPrefixes": ["mochi/"],
+      "secretEnv": "WEBHOOK_SECRET_MOCHI"
+    },
+    {
+      "id": "dr-eggbot",
+      "name": "dr eggbot",
+      "role": "Release and ops bot",
+      "githubLogins": ["dr-eggbot", "eggbot", "dreggbot"],
+      "branchPrefixes": ["eggbot/", "dr-eggbot/"],
+      "secretEnv": "WEBHOOK_SECRET_DR_EGGBOT"
+    }
+  ]
+}

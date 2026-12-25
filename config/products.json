@@ -1,0 +1,24 @@
+{
+  "products": [
+    {
+      "id": "hive-security",
+      "name": "HIVE Security",
+      "repos": ["HIVE-SECURITY", "hive-security"]
+    },
+    {
+      "id": "nexus-trader",
+      "name": "Nexus Trader",
+      "repos": ["Nexus-Trader", "nexus-trader"]
+    },
+    {
+      "id": "grok-ui",
+      "name": "Grok UI",
+      "repos": ["GROK-UI", "grok-ui"]
+    },
+    {
+      "id": "ops-infra",
+      "name": "Ops Infra",
+      "repos": ["ops-infra", "overwatch"]
+    }
+  ]
+}

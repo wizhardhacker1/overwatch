@@ -5,10 +5,12 @@ import { chatEnabled, getLlmSettings } from "./llm/settings";
 import { countChatTokens } from "./llm/tokens";
 import { getProject, memberRole } from "./projects";
 import { requireUserId } from "./request-context";
+import { parseJsonObject } from "./llm/json";
 import { addLlmUsage, userKvGet, userKvSet } from "./store";
 
 export const README_CHAR_LIMIT = 6000;
-export const README_MAX_TOKENS = 400;
+export const README_MAX_TOKENS = 1500;
+export const ANALYSIS_MAX_TOKENS = 1500;
 const FEATURE_LIMIT = 8;
 const SUGGESTION_LIMIT = 6;
 
@@ -62,34 +64,51 @@ function clip(value: unknown, max: number): string | null {
   return text;
 }
 
-export function parseReadmeAnalysis(raw: string): ReadmeAnalysis {
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("invalid_analysis");
-  const json = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
+function readFeature(item: unknown): ReadmeFeature | null {
+  if (!item || typeof item !== "object") return null;
+  const row = item as Record<string, unknown>;
+  const title = clip(row.title, 80);
+  const summary = clip(row.summary, 240);
+  if (!title || !summary) return null;
+  return { title, summary };
+}
+
+function readSuggestion(item: unknown): ReadmeSuggestion | null {
+  if (!item || typeof item !== "object") return null;
+  const row = item as Record<string, unknown>;
+  const title = clip(row.title, 80);
+  const rationale = clip(row.rationale, 240);
+  const priority = row.priority;
+  if (!title || !rationale || (priority !== "low" && priority !== "medium" && priority !== "high")) return null;
+  return { title, rationale, priority };
+}
+
+export function parseReadmeAnalysis(raw: string, options: { truncated?: boolean } = {}): ReadmeAnalysis {
+  let parsed: { value: Record<string, unknown>; recovered: boolean };
+  try {
+    parsed = parseJsonObject(raw);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "invalid_analysis";
+    throw new Error(code === "analysis_truncated" || options.truncated ? "analysis_truncated" : "invalid_analysis");
+  }
+  const json = parsed.value;
   const appType = clip(json.appType, 80);
   const industry = clip(json.industry, 80);
-  if (!appType || !industry || !Array.isArray(json.features) || !Array.isArray(json.suggestions)) {
-    throw new Error("invalid_analysis");
+  const featureRows = Array.isArray(json.features) ? json.features : [];
+  const suggestionRows = Array.isArray(json.suggestions) ? json.suggestions : [];
+  const features = featureRows.map(readFeature).filter((item): item is ReadmeFeature => Boolean(item)).slice(0, FEATURE_LIMIT);
+  const suggestions = suggestionRows
+    .map(readSuggestion)
+    .filter((item): item is ReadmeSuggestion => Boolean(item))
+    .slice(0, SUGGESTION_LIMIT);
+  if (!appType || !industry || features.length === 0) {
+    throw new Error(parsed.recovered || options.truncated ? "analysis_truncated" : "invalid_analysis");
   }
-  if (json.features.length > FEATURE_LIMIT || json.suggestions.length > SUGGESTION_LIMIT) throw new Error("invalid_analysis");
-  const features = json.features.map((item) => {
-    const row = item as Record<string, unknown>;
-    const title = clip(row.title, 80);
-    const summary = clip(row.summary, 240);
-    if (!title || !summary) throw new Error("invalid_analysis");
-    return { title, summary };
-  });
-  const suggestions = json.suggestions.map((item) => {
-    const row = item as Record<string, unknown>;
-    const title = clip(row.title, 80);
-    const rationale = clip(row.rationale, 240);
-    const priority = row.priority;
-    if (!title || !rationale || (priority !== "low" && priority !== "medium" && priority !== "high")) {
-      throw new Error("invalid_analysis");
-    }
-    return { title, rationale, priority: priority as ReadmeSuggestion["priority"] };
-  });
+  if (!parsed.recovered && !options.truncated) {
+    if (!Array.isArray(json.features) || !Array.isArray(json.suggestions)) throw new Error("invalid_analysis");
+    if (json.features.length > FEATURE_LIMIT || json.suggestions.length > SUGGESTION_LIMIT) throw new Error("invalid_analysis");
+    if (features.length !== json.features.length || suggestions.length !== json.suggestions.length) throw new Error("invalid_analysis");
+  }
   return { appType, industry, features, suggestions };
 }
 
@@ -155,16 +174,19 @@ export async function analyzeProjectReadme(
   const promptTokens = countChatTokens(messages);
   let text = "";
   let completionTokens = 0;
+  let truncated = false;
   for await (const event of getProvider(settings.provider).stream({
     messages,
     model: settings.model,
     maxTokens: README_MAX_TOKENS,
+    json: true,
     fetchImpl,
   })) {
     if (event.type === "delta") text += event.text;
     if (event.type === "usage") completionTokens = event.completionTokens;
+    if (event.type === "finish" && event.reason === "length") truncated = true;
   }
-  const analysis = parseReadmeAnalysis(text);
+  const analysis = parseReadmeAnalysis(text, { truncated });
   addLlmUsage(settings.provider, settings.model, promptTokens, completionTokens, false);
   const cached: CachedReadmeAnalysis = {
     sha: readme.sha,

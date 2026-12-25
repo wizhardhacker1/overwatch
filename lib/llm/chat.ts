@@ -125,7 +125,7 @@ export async function prepareChat(input: {
       if (event.type === "delta") {
         text += event.text;
         yield event.text;
-      } else {
+      } else if (event.type === "usage") {
         promptTokens = event.promptTokens || promptTokens;
         completionTokens = event.completionTokens || completionTokens;
       }

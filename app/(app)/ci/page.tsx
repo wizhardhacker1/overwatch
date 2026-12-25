@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Sparkline } from "@/components/charts";
+import { DataSourceBadge } from "@/components/HelpLink";
 
 export default function CiPage() {
   const [data, setData] = useState<any>(null);
@@ -36,6 +37,14 @@ export default function CiPage() {
   }
 
   if (!data) return <p className="muted">Loading pipeline telemetry…</p>;
+  if (data.source === "error") {
+    return (
+      <>
+        <DataSourceBadge source="error" error={data.error} />
+        <div className="banner">{data.error ?? "Live pipeline data failed."}</div>
+      </>
+    );
+  }
   const durations = data.runs.map((run: any) => Math.round((run.durationMs ?? 0) / 1000));
   const passSeries = data.runs.map((run: any) => (run.conclusion === "success" ? 1 : 0));
 
@@ -51,6 +60,7 @@ export default function CiPage() {
           <span className="dim"> · POLL {Math.round((data.pollMs ?? 0) / 1000)}S</span>
         </div>
       </div>
+      <DataSourceBadge source={data.source} error={data.error} />
       {data.source === "sample" ? <div className="banner">Sample pipeline telemetry. Connect GitHub for live workflow jobs and steps.</div> : null}
       <section className="grid-stats">
         <article className="panel">

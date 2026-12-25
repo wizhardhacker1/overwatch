@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BarChart, Sparkline } from "@/components/charts";
-import { HelpLink } from "@/components/HelpLink";
+import { DataSourceBadge, HelpLink } from "@/components/HelpLink";
 
 export default function DeliveryPage() {
   const [data, setData] = useState<any>(null);
@@ -11,6 +11,14 @@ export default function DeliveryPage() {
     fetch("/api/ops", { credentials: "same-origin" }).then((res) => res.json()).then(setData);
   }, []);
   if (!data) return <p className="muted">Loading delivery metrics…</p>;
+  if (data.source === "error" || !data.dora) {
+    return (
+      <>
+        <DataSourceBadge source="error" error={data.error} />
+        <div className="banner">{data.error ?? "Live delivery data failed."}</div>
+      </>
+    );
+  }
   const d = data.dora;
   return (
     <>
@@ -25,6 +33,7 @@ export default function DeliveryPage() {
           <option value={30}>30 days</option>
         </select>
       </label>
+      <DataSourceBadge source={data.source} error={data.error} />
       {data.source === "sample" ? <div className="banner">Sample delivery metrics for the last {days} days.</div> : null}
       <section className="grid-stats">
         <Kpi label="DEPLOY FREQUENCY / DAY" value={d.deploymentFrequency} />

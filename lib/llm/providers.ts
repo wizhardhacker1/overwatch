@@ -52,11 +52,13 @@ async function* parseOpenAiStream(response: Response): AsyncGenerator<LlmStreamE
       if (data === "[DONE]") continue;
       try {
         const json = JSON.parse(data) as {
-          choices?: Array<{ delta?: { content?: string } }>;
+          choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>;
           usage?: { prompt_tokens?: number; completion_tokens?: number };
         };
         const text = json.choices?.[0]?.delta?.content;
         if (text) yield { type: "delta", text };
+        const finish = json.choices?.[0]?.finish_reason;
+        if (finish) yield { type: "finish", reason: finish };
         if (json.usage) {
           promptTokens = json.usage.prompt_tokens ?? promptTokens;
           completionTokens = json.usage.completion_tokens ?? completionTokens;
@@ -84,20 +86,24 @@ function openAiCompatible(id: LlmProviderId, label: string, defaultBaseUrl: stri
       const fetchImpl = input.fetchImpl ?? fetch;
       const base = resolveBase(id, defaultBaseUrl);
       const key = keyFor(id);
-      const response = await fetchImpl(`${base}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(key ? { authorization: `Bearer ${key}` } : {}),
-        },
-        body: JSON.stringify({
-          model: input.model,
-          messages: input.messages,
-          max_tokens: input.maxTokens,
-          stream: true,
-          stream_options: { include_usage: true },
-        }),
-      });
+      const request = (jsonMode: boolean) =>
+        fetchImpl(`${base}/chat/completions`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            ...(key ? { authorization: `Bearer ${key}` } : {}),
+          },
+          body: JSON.stringify({
+            model: input.model,
+            messages: input.messages,
+            max_tokens: input.maxTokens,
+            stream: true,
+            stream_options: { include_usage: true },
+            ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
+          }),
+        });
+      let response = await request(Boolean(input.json));
+      if (input.json && response.status === 400) response = await request(false);
       yield* parseOpenAiStream(response);
     },
   };
@@ -158,6 +164,8 @@ async function* anthropicStream(input: LlmCompleteInput): AsyncGenerator<LlmStre
           message?: { usage?: { input_tokens?: number; output_tokens?: number } };
         };
         if (json.delta?.text) yield { type: "delta", text: json.delta.text };
+        const stop = (json as { delta?: { stop_reason?: string } }).delta?.stop_reason;
+        if (stop) yield { type: "finish", reason: stop === "max_tokens" ? "length" : stop };
         const usage = json.usage ?? json.message?.usage;
         if (usage) {
           promptTokens = usage.input_tokens ?? promptTokens;

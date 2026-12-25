@@ -228,6 +228,86 @@ function migrate(database: DatabaseSync) {
       user_id TEXT NOT NULL,
       PRIMARY KEY (feature_id, user_id)
     );
+    CREATE TABLE IF NOT EXISTS cicd_templates (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      name TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      yaml TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_id, slug, version)
+    );
+    CREATE TABLE IF NOT EXISTS cicd_rollouts (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      strategy TEXT NOT NULL,
+      stages TEXT NOT NULL,
+      max_error_rate REAL NOT NULL,
+      max_p95_ms INTEGER NOT NULL,
+      health_url TEXT NOT NULL,
+      repo TEXT NOT NULL,
+      workflow TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS cicd_gitops (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      repo TEXT NOT NULL,
+      branch TEXT NOT NULL,
+      manifest_path TEXT NOT NULL,
+      cluster TEXT NOT NULL,
+      namespace TEXT NOT NULL,
+      tool TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS cicd_gates (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      window_start TEXT NOT NULL,
+      window_end TEXT NOT NULL,
+      approvers TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_id, environment)
+    );
+    CREATE TABLE IF NOT EXISTS cicd_promotions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      status TEXT NOT NULL,
+      requested_by TEXT NOT NULL,
+      decided_by TEXT,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      decided_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS cicd_audit (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS cicd_flaky (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      repo TEXT NOT NULL,
+      test_name TEXT NOT NULL,
+      status TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS cicd_sync_log (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      status TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   const addUserId = (table: string) => {

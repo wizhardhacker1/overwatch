@@ -5,6 +5,11 @@ on:
     branches: ["**"]
   pull_request:
 
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
 jobs:
   test-and-scan:
     runs-on: ubuntu-latest
@@ -42,6 +47,10 @@ jobs:
         run: trivy image --severity CRITICAL,HIGH,MEDIUM,LOW --exit-code 1 --ignore-unfixed=false overwatch:ci
       - name: sbom
         run: trivy fs --format cyclonedx --output overwatch-sbom.cdx.json .
+      - name: attest sbom
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: overwatch-sbom.cdx.json
       - name: build caddy image
         run: docker build -f Dockerfile.caddy -t overwatch-caddy:ci .
       - name: caddy image trivy

@@ -9,6 +9,7 @@
 - On-click project analysis, a working Add to roadmap action, a CI/CD capability matrix, and the SpaceX black/white palette.
 - UI chrome, icons, buttons, and charts use the SpaceX black and white palette, with muted pass/fail colors only.
 - Project analysis accepts longer JSON replies and shows a clear error when a model response is truncated or malformed.
+- CI/CD is a GitHub Actions control plane with templates, runners, rollouts, GitOps targets, promotion gates, OIDC generators, flaky-test quarantine, and DORA bottlenecks.
 
 ## v1.0.0 — 2026-12-24
 

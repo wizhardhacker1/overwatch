@@ -69,6 +69,38 @@ powershell -File .\overwatch-setup.ps1
 
 The setup script creates `.env` with a CSPRNG encryption key, sets mode `600`, and never overwrites an existing key.
 
+## Run on a cloud VM
+
+Public HTTPS is opt-in. On the VM, from the repo root:
+
+```bash
+./overwatch-setup.sh --public
+```
+
+Setup asks for a domain. Leave it blank to use `<external-ip>.sslip.io` after reading the Google Cloud metadata server. You can also pass `--domain=overwatch.example.com` and an optional `--allowlist=203.0.113.10/32,198.51.100.0/24`.
+
+Open only HTTP and HTTPS. Keep port 3000 closed.
+
+```bash
+gcloud compute firewall-rules create overwatch-https \
+  --allow tcp:80,tcp:443 \
+  --source-ranges 203.0.113.10/32,198.51.100.0/24 \
+  --target-tags overwatch
+```
+
+Use your own source ranges. `0.0.0.0/0` allows the whole internet. Tag the VM with `overwatch`, or drop `--target-tags` if every VM in the project should receive the rule. Do not create a firewall rule for `tcp:3000`.
+
+Then open `https://<domain>` and sign in.
+
+To switch back to tunnel-only access:
+
+```bash
+./overwatch-setup.sh --tunnel
+gcloud compute firewall-rules delete overwatch-https
+```
+
+Then reach the app with `ssh -L 3000:127.0.0.1:3000 <user>@<vm>` and open `http://localhost:3000`.
+
 ```bash
 openssl rand -base64 48
 ```

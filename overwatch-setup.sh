@@ -10,12 +10,12 @@ DOCKER_ROOT=""
 PASSWORD_ENTERED=0
 RESET_ADMIN=0
 ENV_EXISTED=0
-
-for arg in "$@"; do
-  if [[ "$arg" == "--reset-admin" ]]; then
-    RESET_ADMIN=1
-  fi
-done
+PUBLIC_FLAG=0
+TUNNEL_FLAG=0
+DOMAIN_FLAG=""
+ALLOWLIST_FLAG=""
+ALLOWLIST_SET=0
+CADDYFILE=""
 
 rand() {
   if command -v openssl >/dev/null 2>&1; then
@@ -90,6 +90,196 @@ want_update() {
 die() {
   echo "$1" >&2
   exit 1
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --reset-admin) RESET_ADMIN=1 ;;
+    --public) PUBLIC_FLAG=1 ;;
+    --tunnel) TUNNEL_FLAG=1 ;;
+    --domain=*) DOMAIN_FLAG="${arg#--domain=}" ;;
+    --allowlist=*) ALLOWLIST_FLAG="${arg#--allowlist=}"; ALLOWLIST_SET=1 ;;
+    *) die "Unknown argument: $arg" ;;
+  esac
+done
+
+is_interactive() {
+  if [[ "${OVERWATCH_SETUP_NONINTERACTIVE:-}" == "1" ]]; then
+    return 1
+  fi
+  if [[ ! -t 0 && "${OVERWATCH_SETUP_FORCE_INTERACTIVE:-}" != "1" ]]; then
+    return 1
+  fi
+  return 0
+}
+
+valid_domain() {
+  local domain="$1"
+  [[ "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || return 1
+  [[ "$domain" != *..* ]] || return 1
+  return 0
+}
+
+valid_cidr() {
+  local cidr="$1"
+  [[ "$cidr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?$ ]] && return 0
+  [[ "$cidr" =~ ^[0-9A-Fa-f:]+(/[0-9]{1,3})?$ ]] && return 0
+  return 1
+}
+
+normalize_allowlist() {
+  local raw="$1"
+  local item cleaned=""
+  IFS=',' read -r -a items <<< "$raw"
+  for item in "${items[@]}"; do
+    item="$(printf '%s' "$item" | tr -d '[:space:]')"
+    [[ -z "$item" ]] && continue
+    if ! valid_cidr "$item"; then
+      die "Invalid allowlist CIDR: $item"
+    fi
+    if [[ -n "$cleaned" ]]; then
+      cleaned="${cleaned}, ${item}"
+    else
+      cleaned="$item"
+    fi
+  done
+  printf '%s' "$cleaned"
+}
+
+detect_external_ip() {
+  local ip=""
+  if [[ -n "${OVERWATCH_EXTERNAL_IP:-}" ]]; then
+    printf '%s' "$OVERWATCH_EXTERNAL_IP"
+    return 0
+  fi
+  if command -v curl >/dev/null 2>&1; then
+    ip="$(curl -fsS -m 2 -H "Metadata-Flavor: Google" \
+      "http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip" 2>/dev/null || true)"
+  fi
+  if [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+    printf '%s' "$ip"
+    return 0
+  fi
+  return 1
+}
+
+write_caddyfile() {
+  local domain="$1"
+  local allowlist="$2"
+  local dir tls_block="" allow_block="" item
+  dir="$(dirname "$CADDYFILE")"
+  mkdir -p "$dir"
+  if [[ "${OVERWATCH_CADDY_TLS:-}" == "internal" ]]; then
+    tls_block=$'\ttls internal\n'
+  fi
+  if [[ -n "$allowlist" ]]; then
+    allow_block=$'\t@denied not remote_ip'
+    IFS=',' read -r -a items <<< "$allowlist"
+    for item in "${items[@]}"; do
+      item="$(printf '%s' "$item" | tr -d '[:space:]')"
+      allow_block="${allow_block} ${item}"
+    done
+    allow_block="${allow_block}"$'\n\trespond @denied 403\n'
+  fi
+  umask 077
+  cat > "$CADDYFILE" <<EOF
+{
+	admin off
+	http_port 8080
+	https_port 8443
+}
+
+${domain} {
+${tls_block}${allow_block}	encode gzip
+	reverse_proxy overwatch:3000 {
+		header_up Host {host}
+		header_up X-Overwatch-Proxy caddy
+	}
+}
+EOF
+  chmod 644 "$CADDYFILE"
+}
+
+configure_public() {
+  local answer="" domain="" allowlist="" detected=""
+  CADDYFILE="${OVERWATCH_CADDYFILE:-$(dirname "$ENV_FILE")/caddy/Caddyfile}"
+
+  if [[ "$TUNNEL_FLAG" == "1" ]]; then
+    set_var OVERWATCH_PUBLIC "0"
+    return 0
+  fi
+
+  if [[ "$PUBLIC_FLAG" != "1" ]]; then
+    if is_interactive; then
+      printf 'Enable public HTTPS access? [y/N]: ' >&2
+      IFS= read -r answer || true
+      if [[ "$answer" == "y" || "$answer" == "Y" || "$answer" == "yes" || "$answer" == "Yes" ]]; then
+        PUBLIC_FLAG=1
+      elif [[ "$(env_get OVERWATCH_PUBLIC)" == "1" ]]; then
+        set_var OVERWATCH_PUBLIC "0"
+        return 0
+      else
+        ensure_var OVERWATCH_PUBLIC "0"
+        return 0
+      fi
+    elif [[ "$(env_get OVERWATCH_PUBLIC)" == "1" ]]; then
+      PUBLIC_FLAG=1
+    else
+      ensure_var OVERWATCH_PUBLIC "0"
+      return 0
+    fi
+  fi
+
+  domain="${DOMAIN_FLAG:-$(env_get OVERWATCH_DOMAIN)}"
+  if is_interactive && [[ -z "$DOMAIN_FLAG" ]]; then
+    detected="$(detect_external_ip || true)"
+    if [[ -n "$detected" ]]; then
+      printf 'Domain [%s.sslip.io]: ' "$detected" >&2
+    else
+      printf 'Domain (leave blank to detect this VM external IP): ' >&2
+    fi
+    IFS= read -r answer || true
+    if [[ -n "$answer" ]]; then
+      domain="$answer"
+    elif [[ -n "$detected" ]]; then
+      domain="${detected}.sslip.io"
+    elif [[ -z "$domain" ]]; then
+      printf 'External IP: ' >&2
+      IFS= read -r detected || true
+      domain="${detected}.sslip.io"
+    fi
+  elif [[ -z "$domain" ]]; then
+    detected="$(detect_external_ip || true)"
+    if [[ -n "$detected" ]]; then
+      domain="${detected}.sslip.io"
+    else
+      die "Public HTTPS needs a domain. Pass --domain=example.com or set OVERWATCH_EXTERNAL_IP."
+    fi
+  fi
+
+  domain="$(printf '%s' "$domain" | tr '[:upper:]' '[:lower:]')"
+  if ! valid_domain "$domain"; then
+    die "Invalid domain: $domain"
+  fi
+
+  if [[ "$ALLOWLIST_SET" == "1" ]]; then
+    allowlist="$ALLOWLIST_FLAG"
+  else
+    allowlist="$(env_get OVERWATCH_ALLOWLIST)"
+    if is_interactive; then
+      printf 'Optional IP allowlist CIDRs (comma-separated, blank keeps current): ' >&2
+      IFS= read -r answer || true
+      if [[ -n "$answer" ]]; then
+        allowlist="$answer"
+      fi
+    fi
+  fi
+  allowlist="$(normalize_allowlist "$allowlist")"
+
+  set_var OVERWATCH_PUBLIC "1"
+  set_var OVERWATCH_DOMAIN "$domain"
+  set_var OVERWATCH_ALLOWLIST "$allowlist"
+  write_caddyfile "$domain" "$allowlist"
 }
 
 os_id() {
@@ -328,6 +518,7 @@ write_env() {
   ensure_var APP_NAME "Overwatch"
   ensure_var ASSISTANT_NAME "Overwatch"
   ensure_var OVERWATCH_DATA_DIR "/data"
+  configure_public
 
   chmod 600 "$ENV_FILE"
 }
@@ -348,11 +539,24 @@ if [[ "${OVERWATCH_SETUP_PREFLIGHT_ONLY:-}" == "1" ]]; then
   exit 0
 fi
 
-"${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" up --build -d
+compose() {
+  if [[ "$(env_get OVERWATCH_PUBLIC)" == "1" ]]; then
+    "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" -f "$ROOT/docker-compose.yml" -f "$ROOT/docker-compose.public.yml" "$@"
+  else
+    "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" "$@"
+  fi
+}
+
+if [[ "$(env_get OVERWATCH_PUBLIC)" == "1" ]]; then
+  compose up --build -d
+else
+  "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" -f "$ROOT/docker-compose.yml" -f "$ROOT/docker-compose.public.yml" down --remove-orphans >/dev/null 2>&1 || true
+  compose up --build -d
+fi
 if [[ "${PASSWORD_ENTERED:-}" == "1" || "$RESET_ADMIN" == "1" ]]; then
   ready=0
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-    if "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+    if compose exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
       ready=1
       break
     fi
@@ -361,10 +565,15 @@ if [[ "${PASSWORD_ENTERED:-}" == "1" || "$RESET_ADMIN" == "1" ]]; then
   if [[ "$ready" != "1" ]]; then
     die "Overwatch did not become healthy, so the admin password was not reset."
   fi
-  "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
+  compose exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
 fi
 admin_user="$(env_get OVERWATCH_ADMIN_USER)"
-echo "Overwatch is starting on http://localhost:3000"
+if [[ "$(env_get OVERWATCH_PUBLIC)" == "1" ]]; then
+  echo "Overwatch is starting on https://$(env_get OVERWATCH_DOMAIN)"
+  echo "Port 3000 is not published. Open ports 80 and 443 only."
+else
+  echo "Overwatch is starting on http://localhost:3000"
+fi
 echo "Log in with username: ${admin_user}"
 if [[ "${PASSWORD_ENTERED:-}" == "1" ]]; then
   echo "The password you typed is now active."

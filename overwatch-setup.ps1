@@ -4,6 +4,18 @@ $EnvFile = if ($env:OVERWATCH_ENV_FILE) { $env:OVERWATCH_ENV_FILE } else { Join-
 $MinFreeGb = if ($env:OVERWATCH_SETUP_MIN_FREE_GB) { [int]$env:OVERWATCH_SETUP_MIN_FREE_GB } else { 4 }
 $ComposeCmd = $null
 $ResetAdmin = $args -contains "--reset-admin"
+$PublicFlag = $args -contains "--public"
+$TunnelFlag = $args -contains "--tunnel"
+$DomainFlag = ""
+$AllowlistFlag = ""
+$AllowlistSet = $false
+foreach ($arg in $args) {
+  if ($arg -like "--domain=*") { $DomainFlag = $arg.Substring(9) }
+  if ($arg -like "--allowlist=*") { $AllowlistFlag = $arg.Substring(12); $AllowlistSet = $true }
+  if ($arg -notin @("--reset-admin", "--public", "--tunnel") -and $arg -notlike "--domain=*" -and $arg -notlike "--allowlist=*") {
+    throw "Unknown argument: $arg"
+  }
+}
 $PasswordEntered = $false
 $EnvExisted = Test-Path $EnvFile
 
@@ -175,6 +187,135 @@ function Read-InteractiveSetup {
   if ($gh) { Set-Var "GITHUB_TOKEN" $gh }
 }
 
+function Test-Interactive {
+  if ($env:OVERWATCH_SETUP_NONINTERACTIVE -eq "1") { return $false }
+  if ([Console]::IsInputRedirected -and $env:OVERWATCH_SETUP_FORCE_INTERACTIVE -ne "1") { return $false }
+  return $true
+}
+
+function Test-Domain([string]$Domain) {
+  return $Domain -match '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$' -and $Domain -notmatch '\.\.'
+}
+
+function Get-NormalizedAllowlist([string]$Raw) {
+  if (-not $Raw) { return "" }
+  $parts = @()
+  foreach ($item in ($Raw -split ",")) {
+    $cidr = $item.Trim()
+    if (-not $cidr) { continue }
+    if ($cidr -notmatch '^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$' -and $cidr -notmatch '^[0-9A-Fa-f:]+(/\d{1,3})?$') {
+      throw "Invalid allowlist CIDR: $cidr"
+    }
+    $parts += $cidr
+  }
+  return ($parts -join ", ")
+}
+
+function Get-ExternalIp {
+  if ($env:OVERWATCH_EXTERNAL_IP) { return $env:OVERWATCH_EXTERNAL_IP }
+  try {
+    $ip = Invoke-RestMethod -Uri "http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip" -Headers @{ "Metadata-Flavor" = "Google" } -TimeoutSec 2
+    if ($ip -match '^(\d{1,3}\.){3}\d{1,3}$') { return "$ip" }
+  } catch {}
+  return ""
+}
+
+function Write-Caddyfile([string]$Domain, [string]$Allowlist) {
+  $caddyFile = if ($env:OVERWATCH_CADDYFILE) { $env:OVERWATCH_CADDYFILE } else { Join-Path (Split-Path -Parent $EnvFile) "caddy/Caddyfile" }
+  $dir = Split-Path -Parent $caddyFile
+  if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+  $tls = ""
+  if ($env:OVERWATCH_CADDY_TLS -eq "internal") { $tls = "`ttls internal`n" }
+  $allow = ""
+  if ($Allowlist) {
+    $cidrs = (($Allowlist -split ",") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join " "
+    $allow = "`t@denied not remote_ip $cidrs`n`trespond @denied 403`n"
+  }
+  $body = @"
+{
+	admin off
+	http_port 8080
+	https_port 8443
+}
+
+$Domain {
+$tls$allow	encode gzip
+	reverse_proxy overwatch:3000 {
+		header_up Host {host}
+		header_up X-Overwatch-Proxy caddy
+	}
+}
+"@
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+  [System.IO.File]::WriteAllText($caddyFile, $body, $utf8)
+}
+
+function Set-PublicAccess {
+  if ($TunnelFlag) {
+    Set-Var "OVERWATCH_PUBLIC" "0"
+    return
+  }
+  $enable = $PublicFlag
+  if (-not $enable) {
+    if (Test-Interactive) {
+      $answer = Read-Host "Enable public HTTPS access? [y/N]"
+      if ($answer -match '^(y|Y|yes|Yes)$') { $enable = $true }
+      elseif ((Get-EnvValue "OVERWATCH_PUBLIC") -eq "1") { Set-Var "OVERWATCH_PUBLIC" "0"; return }
+      else { Ensure-Var "OVERWATCH_PUBLIC" "0"; return }
+    } elseif ((Get-EnvValue "OVERWATCH_PUBLIC") -eq "1") {
+      $enable = $true
+    } else {
+      Ensure-Var "OVERWATCH_PUBLIC" "0"
+      return
+    }
+  }
+
+  $domain = if ($DomainFlag) { $DomainFlag } else { Get-EnvValue "OVERWATCH_DOMAIN" }
+  if ((Test-Interactive) -and -not $DomainFlag) {
+    $detected = Get-ExternalIp
+    if ($detected) { $typed = Read-Host "Domain [$detected.sslip.io]" }
+    else { $typed = Read-Host "Domain (leave blank to detect this VM external IP)" }
+    if ($typed) { $domain = $typed }
+    elseif ($detected) { $domain = "$detected.sslip.io" }
+    elseif (-not $domain) {
+      $detected = Read-Host "External IP"
+      $domain = "$detected.sslip.io"
+    }
+  } elseif (-not $domain) {
+    $detected = Get-ExternalIp
+    if ($detected) { $domain = "$detected.sslip.io" }
+    else { throw "Public HTTPS needs a domain. Pass --domain=example.com or set OVERWATCH_EXTERNAL_IP." }
+  }
+  $domain = $domain.ToLowerInvariant()
+  if (-not (Test-Domain $domain)) { throw "Invalid domain: $domain" }
+
+  if ($AllowlistSet) { $allowlist = $AllowlistFlag }
+  else {
+    $allowlist = Get-EnvValue "OVERWATCH_ALLOWLIST"
+    if (Test-Interactive) {
+      $typed = Read-Host "Optional IP allowlist CIDRs (comma-separated, blank keeps current)"
+      if ($typed) { $allowlist = $typed }
+    }
+  }
+  $allowlist = Get-NormalizedAllowlist $allowlist
+  Set-Var "OVERWATCH_PUBLIC" "1"
+  Set-Var "OVERWATCH_DOMAIN" $domain
+  Set-Var "OVERWATCH_ALLOWLIST" $allowlist
+  Write-Caddyfile $domain $allowlist
+}
+
+function Invoke-Compose([string[]]$ComposeArgs) {
+  $prefix = @()
+  if ((Get-EnvValue "OVERWATCH_PUBLIC") -eq "1") {
+    $prefix = @("-f", (Join-Path $Root "docker-compose.yml"), "-f", (Join-Path $Root "docker-compose.public.yml"))
+  }
+  if ($ComposeCmd.Count -eq 1) {
+    & $ComposeCmd[0] --env-file $EnvFile @prefix @ComposeArgs
+  } else {
+    & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile @prefix @ComposeArgs
+  }
+}
+
 function Write-EnvFile {
   if (-not (Test-Path $EnvFile)) {
     New-Item -Path $EnvFile -ItemType File | Out-Null
@@ -196,6 +337,7 @@ function Write-EnvFile {
   Ensure-Var "APP_NAME" "Overwatch"
   Ensure-Var "ASSISTANT_NAME" "Overwatch"
   Ensure-Var "OVERWATCH_DATA_DIR" "/data"
+  Set-PublicAccess
 }
 
 if ($env:OVERWATCH_SETUP_SKIP_COMPOSE -ne "1") {
@@ -214,20 +356,15 @@ if ($env:OVERWATCH_SETUP_PREFLIGHT_ONLY -eq "1") {
   exit 0
 }
 
-if ($ComposeCmd.Count -eq 1) {
-  & $ComposeCmd[0] --env-file $EnvFile up --build -d
-} else {
-  & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile up --build -d
+if ((Get-EnvValue "OVERWATCH_PUBLIC") -ne "1") {
+  try { Invoke-Compose @("-f", (Join-Path $Root "docker-compose.yml"), "-f", (Join-Path $Root "docker-compose.public.yml"), "down", "--remove-orphans") | Out-Null } catch {}
 }
+Invoke-Compose @("up", "--build", "-d")
 if ($script:PasswordEntered -or $ResetAdmin) {
   $ready = $false
   for ($i = 0; $i -lt 15; $i++) {
     try {
-      if ($ComposeCmd.Count -eq 1) {
-        & $ComposeCmd[0] --env-file $EnvFile exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-      } else {
-        & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-      }
+      Invoke-Compose @("exec", "-T", "overwatch", "/usr/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))")
       if ($LASTEXITCODE -eq 0) { $ready = $true; break }
     } catch {
       $ready = $false
@@ -235,15 +372,16 @@ if ($script:PasswordEntered -or $ResetAdmin) {
     Start-Sleep -Seconds 2
   }
   if (-not $ready) { throw "Overwatch did not become healthy, so the admin password was not reset." }
-  if ($ComposeCmd.Count -eq 1) {
-    & $ComposeCmd[0] --env-file $EnvFile exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
-  } else {
-    & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
-  }
+  Invoke-Compose @("exec", "-T", "overwatch", "/usr/bin/node", "scripts/reset-admin.mjs")
 }
 $adminUser = Get-EnvValue "OVERWATCH_ADMIN_USER"
 if (-not $adminUser) { $adminUser = "admin" }
-Write-Host "Overwatch is starting on http://localhost:3000"
+if ((Get-EnvValue "OVERWATCH_PUBLIC") -eq "1") {
+  Write-Host ("Overwatch is starting on https://" + (Get-EnvValue "OVERWATCH_DOMAIN"))
+  Write-Host "Port 3000 is not published. Open ports 80 and 443 only."
+} else {
+  Write-Host "Overwatch is starting on http://localhost:3000"
+}
 Write-Host "Log in with username: $adminUser"
 if ($script:PasswordEntered) {
   Write-Host "The password you typed is now active."

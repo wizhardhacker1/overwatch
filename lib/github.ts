@@ -1,4 +1,4 @@
-import { cacheTtlMs, githubOwner, useSampleData } from "./env";
+import { cacheTtlMs, githubOwner } from "./env";
 import { currentUser } from "./request-context";
 import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
 import { cached } from "./cache";
@@ -72,6 +72,9 @@ async function ghPages<T>(pathname: string, fetchImpl: FetchLike, maxPages = 3):
   for (let page = 1; page <= maxPages; page += 1) {
     const join = pathname.includes("?") ? "&" : "?";
     const result = await ghFetch(`${pathname}${join}per_page=100&page=${page}`, fetchImpl);
+    if (result.status === 401 || result.status === 403) {
+      throw new Error(result.status === 401 ? "GitHub rejected the saved token (401)." : "GitHub refused this token (403). Check scopes and rate limits.");
+    }
     if (!result.ok || !Array.isArray(result.json)) break;
     items.push(...(result.json as T[]));
     if ((result.json as T[]).length < 100) break;
@@ -79,10 +82,30 @@ async function ghPages<T>(pathname: string, fetchImpl: FetchLike, maxPages = 3):
   return items;
 }
 
+export function githubErrorSnapshot(reason: string): DashboardSnapshot {
+  const sample = sampleSnapshot(getGithubLoginForUser() ?? githubOwner());
+  return {
+    ...sample,
+    source: "error",
+    repos: [],
+    pulls: [],
+    ci: [],
+    security: [],
+    activity: [],
+    warnings: [reason],
+    bot: { ...sample.bot, subtitle: reason },
+  };
+}
+
 export async function fetchGithubSnapshot(fetchImpl: FetchLike = fetch): Promise<DashboardSnapshot> {
   const userId = currentUser()?.id ?? "anon";
-  if (useSampleData() || !getGithubTokenForUser()) return sampleSnapshot(getGithubLoginForUser() ?? githubOwner());
-  return cached(`github:${userId}`, cacheTtlMs(), () => loadLiveSnapshot(fetchImpl));
+  if (!getGithubTokenForUser()) return sampleSnapshot(getGithubLoginForUser() ?? githubOwner());
+  try {
+    return await cached(`github:${userId}`, cacheTtlMs(), () => loadLiveSnapshot(fetchImpl));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "GitHub live fetch failed.";
+    return githubErrorSnapshot(reason);
+  }
 }
 
 async function loadLiveSnapshot(fetchImpl: FetchLike): Promise<DashboardSnapshot> {
@@ -181,7 +204,7 @@ async function loadLiveSnapshot(fetchImpl: FetchLike): Promise<DashboardSnapshot
 }
 
 export async function fetchLatestRelease(fullName: string, fetchImpl: FetchLike = fetch): Promise<string | null> {
-  if (useSampleData() || !getGithubTokenForUser()) return "v0.0.0-sample";
+  if (!getGithubTokenForUser()) return "v0.0.0-sample";
   if (!/^[\w.-]+\/[\w.-]+$/.test(fullName)) return null;
   const userId = currentUser()?.id ?? "anon";
   return cached(`release:${userId}:${fullName}`, cacheTtlMs(), () => loadLatestRelease(fullName, fetchImpl));

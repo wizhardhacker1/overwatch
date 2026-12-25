@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { RoadmapBoard } from "@/components/RoadmapBoard";
+import { DataSourceBadge } from "@/components/HelpLink";
 
 export default function ProjectRoadmapPage() {
   const params = useParams<{ id: string }>();
@@ -36,7 +37,9 @@ export default function ProjectRoadmapPage() {
         <Link href={`/projects/${params.id}`}>Overview</Link>
         <Link href={`/projects/${params.id}/roadmap`} className="active" aria-current="page">Roadmap</Link>
       </nav>
+      <DataSourceBadge source={data.source} error={data.error} />
       {data.source === "sample" ? <div className="banner">Sample roadmap data for this project.</div> : null}
+      {data.source === "error" ? <div className="banner">{data.error ?? "Live roadmap data failed."}</div> : null}
       <RoadmapBoard milestones={data.milestones ?? []} items={data.items ?? []} />
     </>
   );

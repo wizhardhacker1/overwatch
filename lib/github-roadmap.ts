@@ -1,4 +1,4 @@
-import { cacheTtlMs, useSampleData } from "./env";
+import { cacheTtlMs } from "./env";
 import { cached } from "./cache";
 import { currentUser } from "./request-context";
 import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
@@ -57,18 +57,24 @@ export async function fetchRoadmap(fetchImpl: typeof fetch = fetch) {
     }),
   );
 
-  if (useSampleData() || !getGithubTokenForUser()) {
+  if (!getGithubTokenForUser()) {
     const sample = sampleRoadmap();
     return { source: "sample" as const, milestones: sample.milestones, items: [...local, ...sample.items], projectsAvailable: false };
   }
 
   const userId = currentUser()?.id ?? "anon";
-  const remote = await cached(`roadmap:${userId}`, cacheTtlMs(), () => loadRemote(fetchImpl));
-  return { ...remote, items: [...local, ...remote.items] };
+  try {
+    const remote = await cached(`roadmap:${userId}`, cacheTtlMs(), () => loadRemote(fetchImpl));
+    return { ...remote, items: [...local, ...remote.items] };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "GitHub roadmap fetch failed.";
+    return { source: "error" as const, error: reason, milestones: [], items: local, projectsAvailable: false };
+  }
 }
 
 async function loadRemote(fetchImpl: typeof fetch) {
   const snapshot = await fetchGithubSnapshot(fetchImpl);
+  if (snapshot.source === "error") throw new Error(snapshot.warnings[0] ?? "GitHub roadmap fetch failed.");
   const owner = getGithubLoginForUser() ?? snapshot.owner;
   const milestones: MilestoneProgress[] = [];
   const items: RoadmapItem[] = [];

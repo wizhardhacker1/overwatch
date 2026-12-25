@@ -11,7 +11,7 @@ export function sampleSnapshot(owner = "wizhardhacker1"): DashboardSnapshot {
       name: "Elon",
       status: "online",
       tasksRunning: 2,
-      subtitle: "Sample data — set GITHUB_TOKEN for live GitHub reads",
+      subtitle: "Sample data — connect GitHub in the wizard for live reads",
     },
     stats: {
       repoCount: 6,

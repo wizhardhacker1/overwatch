@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChatPanel } from "@/components/ChatPanel";
 import { CountUp } from "@/components/CountUp";
 import { Gauge, RingProgress, Sparkline } from "@/components/charts";
-import { EmptyState, HelpLink } from "@/components/HelpLink";
+import { DataSourceBadge, EmptyState, HelpLink } from "@/components/HelpLink";
 import { statusDot, useDashboard } from "@/components/useDashboard";
 
 export default function OverviewPage() {
@@ -36,9 +36,11 @@ export default function OverviewPage() {
         </div>
         <HelpLink anchor="overview" />
       </div>
+      <DataSourceBadge source={data.source} error={data.warnings?.[0]} />
       {data.source === "sample" ? (
         <EmptyState title="Sample data is showing." next="Open the setup wizard and connect GitHub to replace these numbers with live delivery metrics." />
       ) : null}
+      {data.source === "error" ? <EmptyState title="Live GitHub data failed." next={data.warnings?.[0] ?? "The saved token could not load live data."} /> : null}
       <section className="layout-balance">
         <div className="panel">
           <div className="kicker">PIPELINE HEALTH</div>

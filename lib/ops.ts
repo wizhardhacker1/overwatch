@@ -1,4 +1,4 @@
-import { cacheTtlMs, useSampleData } from "./env";
+import { cacheTtlMs } from "./env";
 import { cached } from "./cache";
 import { currentUser } from "./request-context";
 import { fetchGithubSnapshot } from "./github";
@@ -15,10 +15,15 @@ import { assertPublicProbeUrl } from "./ssrf";
 
 export async function getOpsSnapshot(fetchImpl: typeof fetch = fetch) {
   const userId = currentUser()?.id ?? "anon";
-  if (useSampleData() || (!getGithubTokenForUser() && !getBitbucketAuth() && !getJiraAuth())) {
+  if (!getGithubTokenForUser() && !getBitbucketAuth() && !getJiraAuth()) {
     return { ...sampleOps(), local: localHealth() };
   }
-  return cached(`ops:${userId}`, cacheTtlMs(), () => loadLiveOps(fetchImpl));
+  try {
+    return await cached(`ops:${userId}`, cacheTtlMs(), () => loadLiveOps(fetchImpl));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Live delivery fetch failed.";
+    return { ...sampleOps(), source: "error" as const, error: reason, local: localHealth() };
+  }
 }
 
 async function loadLiveOps(fetchImpl: typeof fetch) {
@@ -30,6 +35,9 @@ async function loadLiveOps(fetchImpl: typeof fetch) {
     fetchJiraSprint(fetchImpl),
   ]);
 
+  if (github.source === "error") {
+    throw new Error(github.warnings[0] ?? "GitHub live fetch failed.");
+  }
   const pulls = github.pulls.map((pull) => ({
     createdAt: pull.createdAt,
     mergedAt: pull.updatedAt,

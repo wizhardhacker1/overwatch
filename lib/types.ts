@@ -1,4 +1,4 @@
-export type DataSource = "live" | "sample";
+export type DataSource = "live" | "sample" | "error";
 
 export type RepoHealthStatus = "healthy" | "at_risk" | "needs_attention";
 

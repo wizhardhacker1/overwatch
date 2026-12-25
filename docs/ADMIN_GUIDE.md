@@ -14,6 +14,9 @@
 | `APP_NAME` / `ASSISTANT_NAME` | Display names. |
 | `LLM_PROVIDER` / `LLM_MODEL` / `XAI_API_KEY` | Default chat backend. |
 | `GITHUB_CACHE_TTL_MS` | Server cache TTL for provider reads. |
+| `OVERWATCH_PUBLIC` | `1` enables public HTTPS mode behind Caddy. |
+| `OVERWATCH_DOMAIN` | Public hostname Caddy serves and the app accepts. |
+| `OVERWATCH_ALLOWLIST` | Optional comma-separated CIDRs enforced by Caddy. |
 
 Generate a key:
 
@@ -49,6 +52,8 @@ git pull
 ```
 
 The setup script does not overwrite an existing encryption key. Migrations run on start.
+
+Public HTTPS: `./overwatch-setup.sh --public`. Tunnel-only: `./overwatch-setup.sh --tunnel`. Port 3000 stays unpublished while Caddy is in front.
 
 ## Switch LLM provider
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Opt-in public HTTPS with Caddy, Let's Encrypt, optional IP allowlist, and proxy-aware CSRF, Secure cookies, and HSTS.
+
 ## v1.0.0 — 2026-12-24
 
 First release of Overwatch, the delivery command center for engineering managers, Scrum Masters, and DevOps.

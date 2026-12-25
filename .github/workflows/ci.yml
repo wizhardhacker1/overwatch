@@ -40,3 +40,7 @@ jobs:
         run: docker build -t overwatch:ci .
       - name: image trivy
         run: trivy image --severity CRITICAL,HIGH,MEDIUM,LOW --exit-code 1 --ignore-unfixed=false overwatch:ci
+      - name: build caddy image
+        run: docker build -f Dockerfile.caddy -t overwatch-caddy:ci .
+      - name: caddy image trivy
+        run: trivy image --severity CRITICAL,HIGH,MEDIUM,LOW --exit-code 1 --ignore-unfixed=false overwatch-caddy:ci

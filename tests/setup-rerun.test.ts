@@ -35,7 +35,7 @@ describe("setup rerun", () => {
     const before = fs.readFileSync(envFile, "utf8");
     const key = before.split("\n").find((line) => line.startsWith("OVERWATCH_ENCRYPTION_KEY="));
     const nextPassword = "new-pass&word=1!";
-    runInteractive(envFile, ["K", "U", nextPassword, nextPassword, "K", "K", ""].join("\n"));
+    runInteractive(envFile, ["K", "U", nextPassword, nextPassword, "K", "K", "N"].join("\n"));
     const after = fs.readFileSync(envFile, "utf8");
     expect(after.split("\n").find((line) => line.startsWith("OVERWATCH_ADMIN_PASSWORD="))).toBe(`OVERWATCH_ADMIN_PASSWORD=${nextPassword}`);
     expect(after.split("\n").find((line) => line.startsWith("OVERWATCH_ENCRYPTION_KEY="))).toBe(key);

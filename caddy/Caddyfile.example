@@ -1,0 +1,13 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+}
+
+overwatch.example.com {
+	encode gzip
+	reverse_proxy overwatch:3000 {
+		header_up Host {host}
+		header_up X-Overwatch-Proxy caddy
+	}
+}

@@ -1,4 +1,5 @@
 import { isProduction } from "./env";
+import { publicHttpsEnabled } from "./public-https";
 import { runWithUser, type SessionUser } from "./request-context";
 import {
   checkPassword,
@@ -17,7 +18,7 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 export function sessionCookieOptions() {
   return {
     httpOnly: true,
-    secure: isProduction(),
+    secure: isProduction() || publicHttpsEnabled(),
     sameSite: "strict" as const,
     path: "/",
     maxAge: Math.floor(SESSION_TTL_MS / 1000),

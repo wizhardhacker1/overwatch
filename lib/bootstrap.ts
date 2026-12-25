@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { adminBootstrapPassword, adminBootstrapUser, optionalEnv, requireEncryptionKey } from "./env";
 import { countUsers, createUser } from "./users";
 import { getDb, kvGet, kvSet } from "./store";
+import { syncAdminPasswordIfRequested } from "./admin-reset";
 
 export type BootState = {
   ready: boolean;
@@ -27,6 +28,7 @@ export async function bootstrap(): Promise<BootState> {
   requireEncryptionKey();
   getDb();
   if (countUsers() > 0) {
+    await syncAdminPasswordIfRequested();
     booted = true;
     return { ready: true, needsSetup: false, setupTokenPath: null };
   }

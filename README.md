@@ -77,6 +77,7 @@ openssl rand -base64 48
 
 - **App refuses to start**: set `OVERWATCH_ENCRYPTION_KEY`.
 - **Login fails**: check `.env` and wait if the account is locked after repeated failures.
+- **Can't log in after rerunning setup**: the first admin password lives in the database, not only in `.env`. Rerun `./overwatch-setup.sh`, choose Update for the admin password, and use the username printed at the end. If the stack is already running, reset it with `./overwatch-setup.sh --reset-admin` or `docker compose exec overwatch /usr/bin/node scripts/reset-admin.mjs`. To copy `OVERWATCH_ADMIN_PASSWORD` into the database on the next start, set `OVERWATCH_ADMIN_SYNC=1` for that start only.
 - **Sample data**: the signed-in user has not saved a GitHub token.
 - **Chat disabled**: save an LLM key in the wizard or Settings.
 - **Probe rejected**: use a public `https` URL, not localhost or a private IP.
@@ -91,7 +92,7 @@ openssl rand -base64 48
 
 ## Security model
 
-Username/password auth, bcrypt cost 12, server-side sessions, CSRF on mutations, per-user encrypted credentials, SSRF allowlists for Jira/Bitbucket and probe URLs, and signed bot webhooks. See the admin guide for key handling.
+Username/password auth, Argon2id for new passwords and bcrypt verification for existing hashes, server-side sessions, CSRF on mutations, per-user encrypted credentials, SSRF allowlists for Jira/Bitbucket and probe URLs, and signed bot webhooks. See the admin guide for key handling.
 
 ## Tests
 

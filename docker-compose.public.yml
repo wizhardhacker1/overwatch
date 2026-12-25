@@ -1,0 +1,50 @@
+services:
+  overwatch:
+    ports: !override []
+    expose:
+      - "3000"
+    environment:
+      OVERWATCH_PUBLIC: "1"
+    networks:
+      - backend
+
+  caddy:
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    image: overwatch-caddy:local
+    depends_on:
+      overwatch:
+        condition: service_healthy
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    user: "65532:65532"
+    environment:
+      HOME: /data
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:

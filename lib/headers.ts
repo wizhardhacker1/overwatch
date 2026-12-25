@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicHttpsEnabled, requestIsHttps } from "./public-https";
 
 export const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy":
@@ -11,8 +12,18 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
-export function applySecurityHeaders(response: NextResponse): NextResponse {
-  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+export const HSTS_HEADER = "max-age=63072000; includeSubDomains; preload";
+
+function headersFor(request?: Request): Record<string, string> {
+  const headers = { ...SECURITY_HEADERS };
+  if (publicHttpsEnabled() || (request && requestIsHttps(request))) {
+    headers["Strict-Transport-Security"] = HSTS_HEADER;
+  }
+  return headers;
+}
+
+export function applySecurityHeaders(response: NextResponse, request?: Request): NextResponse {
+  for (const [key, value] of Object.entries(headersFor(request))) {
     response.headers.set(key, value);
   }
   return response;
@@ -21,7 +32,7 @@ export function applySecurityHeaders(response: NextResponse): NextResponse {
 export function jsonWithSecurity(body: unknown, init?: ResponseInit): Response {
   const headers = new Headers(init?.headers);
   headers.set("cache-control", "no-store");
-  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+  for (const [key, value] of Object.entries(headersFor())) {
     headers.set(key, value);
   }
   return Response.json(body, { ...init, headers });

@@ -73,14 +73,9 @@ export function Shell({
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [apps, setApps] = useState<Array<{ id: string; name: string }>>([]);
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem("ow-nav-collapsed") === "1");
-    fetch("/api/projects", { credentials: "same-origin" })
-      .then((res) => (res.ok ? res.json() : { projects: [] }))
-      .then((data) => setApps((data.projects ?? []).map((project: { id: string; name: string }) => ({ id: project.id, name: project.name }))))
-      .catch(() => setApps([]));
   }, []);
 
   function toggleNav() {
@@ -121,19 +116,6 @@ export function Shell({
               })}
             </div>
           ))}
-          <div className="nav-group">
-            <div className="nav-label">App roadmaps</div>
-            {apps.map((app) => {
-              const href = `/projects/${app.id}/roadmap`;
-              const active = pathname === href;
-              return (
-                <Link key={app.id} href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined} title={`${app.name} roadmap`}>
-                  <NavIcon name={app.name} />
-                  <span>{app.name}</span>
-                </Link>
-              );
-            })}
-          </div>
         </nav>
         <div className="nav-foot">
           <button className="linkish" onClick={logout} type="button">

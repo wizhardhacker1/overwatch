@@ -8,6 +8,14 @@ DOCKER_BIN="${OVERWATCH_DOCKER_BIN:-docker}"
 COMPOSE_CMD=()
 DOCKER_ROOT=""
 PASSWORD_ENTERED=0
+RESET_ADMIN=0
+ENV_EXISTED=0
+
+for arg in "$@"; do
+  if [[ "$arg" == "--reset-admin" ]]; then
+    RESET_ADMIN=1
+  fi
+done
 
 rand() {
   if command -v openssl >/dev/null 2>&1; then
@@ -24,6 +32,59 @@ ensure_var() {
     return 0
   fi
   printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+}
+
+env_get() {
+  local key="$1"
+  local line=""
+  if [[ -f "$ENV_FILE" ]]; then
+    line="$(grep -E "^${key}=" "$ENV_FILE" | tail -n 1 || true)"
+  fi
+  printf '%s' "${line#*=}"
+}
+
+set_var() {
+  local key="$1"
+  local value="$2"
+  local tmp line found=0
+  tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
+  chmod 600 "$tmp"
+  if [[ -f "$ENV_FILE" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      if [[ "$line" == "${key}="* ]]; then
+        printf '%s=%s\n' "$key" "$value" >> "$tmp"
+        found=1
+      else
+        printf '%s\n' "$line" >> "$tmp"
+      fi
+    done < "$ENV_FILE"
+  fi
+  if [[ "$found" -eq 0 ]]; then
+    printf '%s=%s\n' "$key" "$value" >> "$tmp"
+  fi
+  mv "$tmp" "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+}
+
+mask_secret() {
+  local value="$1"
+  if [[ -z "$value" ]]; then
+    printf 'not set'
+    return 0
+  fi
+  if [[ "${#value}" -le 4 ]]; then
+    printf '****'
+    return 0
+  fi
+  printf '****%s' "${value: -4}"
+}
+
+want_update() {
+  local label="$1"
+  local answer=""
+  printf '%s [K]eep existing / [U]pdate: ' "$label" >&2
+  IFS= read -r answer || true
+  [[ "$answer" == "U" || "$answer" == "u" || "$answer" == "update" || "$answer" == "Update" ]]
 }
 
 die() {
@@ -173,14 +234,8 @@ prompt_hidden() {
   printf '%s' "$value"
 }
 
-interactive_setup() {
-  if [[ "${OVERWATCH_SETUP_NONINTERACTIVE:-}" == "1" || ! -t 0 ]]; then
-    return 0
-  fi
-  local username password confirm
-  printf 'Admin username [admin]: ' >&2
-  IFS= read -r username || true
-  username="${username:-admin}"
+read_new_password() {
+  local password confirm
   password="$(prompt_hidden 'Admin password (min 12 chars): ')"
   confirm="$(prompt_hidden 'Confirm admin password: ')"
   if [[ "$password" != "$confirm" ]]; then
@@ -189,29 +244,67 @@ interactive_setup() {
   if [[ "${#password}" -lt 12 ]]; then
     die "Admin password must be at least 12 characters."
   fi
-  if ! grep -q "^OVERWATCH_ADMIN_USER=" "$ENV_FILE"; then
-    ensure_var OVERWATCH_ADMIN_USER "$username"
+  printf '%s' "$password"
+}
+
+interactive_setup() {
+  if [[ "${OVERWATCH_SETUP_NONINTERACTIVE:-}" == "1" ]]; then
+    return 0
   fi
-  if ! grep -q "^OVERWATCH_ADMIN_PASSWORD=" "$ENV_FILE"; then
-    ensure_var OVERWATCH_ADMIN_PASSWORD "$password"
-    PASSWORD_ENTERED=1
+  if [[ ! -t 0 && "${OVERWATCH_SETUP_FORCE_INTERACTIVE:-}" != "1" ]]; then
+    return 0
   fi
-  printf 'Optional xAI API key (leave blank to skip): ' >&2
-  local llm
-  llm="$(prompt_hidden '')"
+  local username password llm gh
+  if [[ "$ENV_EXISTED" == "1" && -n "$(env_get OVERWATCH_ADMIN_USER)" ]]; then
+    echo "Existing setup in $ENV_FILE:" >&2
+    echo "  Admin username: $(env_get OVERWATCH_ADMIN_USER)" >&2
+    echo "  Admin password: $(mask_secret "$(env_get OVERWATCH_ADMIN_PASSWORD)")" >&2
+    echo "  xAI API key: $(mask_secret "$(env_get XAI_API_KEY)")" >&2
+    echo "  GitHub token: $(mask_secret "$(env_get GITHUB_TOKEN)")" >&2
+    if want_update "Admin username"; then
+      printf 'Admin username: ' >&2
+      IFS= read -r username || true
+      username="${username:-admin}"
+      set_var OVERWATCH_ADMIN_USER "$username"
+    fi
+    if [[ "$RESET_ADMIN" == "1" ]] || want_update "Admin password"; then
+      password="$(read_new_password)"
+      set_var OVERWATCH_ADMIN_PASSWORD "$password"
+      PASSWORD_ENTERED=1
+    fi
+    if want_update "xAI API key"; then
+      llm="$(prompt_hidden 'xAI API key: ')"
+      set_var XAI_API_KEY "$llm"
+    fi
+    if want_update "GitHub token"; then
+      gh="$(prompt_hidden 'GitHub token: ')"
+      set_var GITHUB_TOKEN "$gh"
+    fi
+    return 0
+  fi
+
+  printf 'Admin username [admin]: ' >&2
+  IFS= read -r username || true
+  username="${username:-admin}"
+  password="$(read_new_password)"
+  set_var OVERWATCH_ADMIN_USER "$username"
+  set_var OVERWATCH_ADMIN_PASSWORD "$password"
+  PASSWORD_ENTERED=1
+  llm="$(prompt_hidden 'Optional xAI API key (leave blank to skip): ')"
   if [[ -n "$llm" ]]; then
-    ensure_var XAI_API_KEY "$llm"
+    set_var XAI_API_KEY "$llm"
   fi
-  printf 'Optional GitHub token (leave blank to skip): ' >&2
-  local gh
-  gh="$(prompt_hidden '')"
+  gh="$(prompt_hidden 'Optional GitHub token (leave blank to skip): ')"
   if [[ -n "$gh" ]]; then
-    ensure_var GITHUB_TOKEN "$gh"
+    set_var GITHUB_TOKEN "$gh"
   fi
 }
 
 write_env() {
   umask 077
+  if [[ -f "$ENV_FILE" ]]; then
+    ENV_EXISTED=1
+  fi
   touch "$ENV_FILE"
   chmod 600 "$ENV_FILE"
 
@@ -248,11 +341,14 @@ if [[ "${OVERWATCH_SETUP_PREFLIGHT_ONLY:-}" == "1" ]]; then
 fi
 
 "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" up --build -d
-admin_user="$(grep '^OVERWATCH_ADMIN_USER=' "$ENV_FILE" | cut -d= -f2-)"
+if [[ "${PASSWORD_ENTERED:-}" == "1" || "$RESET_ADMIN" == "1" ]]; then
+  "${COMPOSE_CMD[@]}" --env-file "$ENV_FILE" exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
+fi
+admin_user="$(env_get OVERWATCH_ADMIN_USER)"
 echo "Overwatch is starting on http://localhost:3000"
-echo "Admin username: ${admin_user}"
+echo "Log in with username: ${admin_user}"
 if [[ "${PASSWORD_ENTERED:-}" == "1" ]]; then
-  echo "Admin password: the password you just entered. It is stored in $ENV_FILE."
+  echo "The password you typed is now active."
 else
-  echo "Admin password is stored in $ENV_FILE. It is not printed here."
+  echo "The existing admin password is still active. It is stored in $ENV_FILE and is not printed here."
 fi

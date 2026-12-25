@@ -3,6 +3,9 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $EnvFile = if ($env:OVERWATCH_ENV_FILE) { $env:OVERWATCH_ENV_FILE } else { Join-Path $Root ".env" }
 $MinFreeGb = if ($env:OVERWATCH_SETUP_MIN_FREE_GB) { [int]$env:OVERWATCH_SETUP_MIN_FREE_GB } else { 4 }
 $ComposeCmd = $null
+$ResetAdmin = $args -contains "--reset-admin"
+$PasswordEntered = $false
+$EnvExisted = Test-Path $EnvFile
 
 function New-Secret {
   $bytes = New-Object byte[] 48
@@ -15,6 +18,42 @@ function Ensure-Var([string]$Key, [string]$Value) {
     return
   }
   Add-Content -Path $EnvFile -Value "$Key=$Value"
+}
+
+function Get-EnvValue([string]$Key) {
+  if (-not (Test-Path $EnvFile)) { return "" }
+  $line = Select-String -Path $EnvFile -Pattern "^$Key=" | Select-Object -Last 1
+  if (-not $line) { return "" }
+  return ($line.Line -split "=", 2)[1]
+}
+
+function Set-Var([string]$Key, [string]$Value) {
+  $lines = @()
+  $found = $false
+  if (Test-Path $EnvFile) {
+    foreach ($line in Get-Content -Path $EnvFile) {
+      if ($line -like "$Key=*") {
+        $lines += "$Key=$Value"
+        $found = $true
+      } else {
+        $lines += $line
+      }
+    }
+  }
+  if (-not $found) { $lines += "$Key=$Value" }
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+  [System.IO.File]::WriteAllLines($EnvFile, $lines, $utf8)
+}
+
+function Get-Masked([string]$Value) {
+  if (-not $Value) { return "not set" }
+  if ($Value.Length -le 4) { return "****" }
+  return "****" + $Value.Substring($Value.Length - 4)
+}
+
+function Read-KeepOrUpdate([string]$Label) {
+  $answer = Read-Host "$Label [K]eep existing / [U]pdate"
+  return $answer -match '^(U|u|update|Update)$'
 }
 
 function Get-ComposeMajor([string]$Text) {
@@ -89,28 +128,51 @@ function Read-Hidden([string]$Label) {
   finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 }
 
-$script:PasswordEntered = $false
-
-function Read-InteractiveSetup {
-  if ($env:OVERWATCH_SETUP_NONINTERACTIVE -eq "1") { return }
-  if ([Console]::IsInputRedirected) { return }
-  $username = Read-Host "Admin username [admin]"
-  if (-not $username) { $username = "admin" }
+function Read-NewPassword {
   $password = Read-Hidden "Admin password (min 12 chars): "
   $confirm = Read-Hidden "Confirm admin password: "
   if ($password -ne $confirm) { throw "Passwords did not match." }
   if ($password.Length -lt 12) { throw "Admin password must be at least 12 characters." }
-  if (-not (Select-String -Path $EnvFile -Pattern "^OVERWATCH_ADMIN_USER=" -Quiet)) {
-    Ensure-Var "OVERWATCH_ADMIN_USER" $username
+  return $password
+}
+
+function Read-InteractiveSetup {
+  if ($env:OVERWATCH_SETUP_NONINTERACTIVE -eq "1") { return }
+  if ([Console]::IsInputRedirected -and $env:OVERWATCH_SETUP_FORCE_INTERACTIVE -ne "1") { return }
+
+  if ($EnvExisted -and (Get-EnvValue "OVERWATCH_ADMIN_USER")) {
+    Write-Host "Existing setup in $EnvFile:"
+    Write-Host ("  Admin username: " + (Get-EnvValue "OVERWATCH_ADMIN_USER"))
+    Write-Host ("  Admin password: " + (Get-Masked (Get-EnvValue "OVERWATCH_ADMIN_PASSWORD")))
+    Write-Host ("  xAI API key: " + (Get-Masked (Get-EnvValue "XAI_API_KEY")))
+    Write-Host ("  GitHub token: " + (Get-Masked (Get-EnvValue "GITHUB_TOKEN")))
+    if (Read-KeepOrUpdate "Admin username") {
+      $username = Read-Host "Admin username"
+      if (-not $username) { $username = "admin" }
+      Set-Var "OVERWATCH_ADMIN_USER" $username
+    }
+    if ($ResetAdmin -or (Read-KeepOrUpdate "Admin password")) {
+      Set-Var "OVERWATCH_ADMIN_PASSWORD" (Read-NewPassword)
+      $script:PasswordEntered = $true
+    }
+    if (Read-KeepOrUpdate "xAI API key") {
+      Set-Var "XAI_API_KEY" (Read-Hidden "xAI API key: ")
+    }
+    if (Read-KeepOrUpdate "GitHub token") {
+      Set-Var "GITHUB_TOKEN" (Read-Hidden "GitHub token: ")
+    }
+    return
   }
-  if (-not (Select-String -Path $EnvFile -Pattern "^OVERWATCH_ADMIN_PASSWORD=" -Quiet)) {
-    Ensure-Var "OVERWATCH_ADMIN_PASSWORD" $password
-    $script:PasswordEntered = $true
-  }
+
+  $username = Read-Host "Admin username [admin]"
+  if (-not $username) { $username = "admin" }
+  Set-Var "OVERWATCH_ADMIN_USER" $username
+  Set-Var "OVERWATCH_ADMIN_PASSWORD" (Read-NewPassword)
+  $script:PasswordEntered = $true
   $llm = Read-Hidden "Optional xAI API key (leave blank to skip): "
-  if ($llm) { Ensure-Var "XAI_API_KEY" $llm }
+  if ($llm) { Set-Var "XAI_API_KEY" $llm }
   $gh = Read-Hidden "Optional GitHub token (leave blank to skip): "
-  if ($gh) { Ensure-Var "GITHUB_TOKEN" $gh }
+  if ($gh) { Set-Var "GITHUB_TOKEN" $gh }
 }
 
 function Write-EnvFile {
@@ -152,15 +214,19 @@ if ($ComposeCmd.Count -eq 1) {
 } else {
   & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile up --build -d
 }
-$adminUser = "admin"
-if (Test-Path $EnvFile) {
-  $line = Select-String -Path $EnvFile -Pattern "^OVERWATCH_ADMIN_USER=" | Select-Object -First 1
-  if ($line) { $adminUser = ($line.Line -split "=", 2)[1] }
+if ($script:PasswordEntered -or $ResetAdmin) {
+  if ($ComposeCmd.Count -eq 1) {
+    & $ComposeCmd[0] --env-file $EnvFile exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
+  } else {
+    & $ComposeCmd[0] $ComposeCmd[1] --env-file $EnvFile exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
+  }
 }
+$adminUser = Get-EnvValue "OVERWATCH_ADMIN_USER"
+if (-not $adminUser) { $adminUser = "admin" }
 Write-Host "Overwatch is starting on http://localhost:3000"
-Write-Host "Admin username: $adminUser"
+Write-Host "Log in with username: $adminUser"
 if ($script:PasswordEntered) {
-  Write-Host "Admin password: the password you just entered. It is stored in $EnvFile."
+  Write-Host "The password you typed is now active."
 } else {
-  Write-Host "Admin password is stored in $EnvFile. It is not printed here."
+  Write-Host "The existing admin password is still active. It is stored in $EnvFile and is not printed here."
 }

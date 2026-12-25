@@ -12,7 +12,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const project = await projectDetail(id);
     if (!project) return Response.json({ error: "not_found" }, { status: 404 });
     const roadmap = await fetchRoadmap();
-    const repos = project.repos ?? [];
+    const repos = (project.repos ?? []).map((repo) => repo.toLowerCase());
+    const matchesRepo = (repo: string | null | undefined) => Boolean(repo && repos.includes(repo.toLowerCase()));
     const features = listFeatures(id).map((feature) => ({
       id: String(feature.id),
       title: String(feature.title),
@@ -26,8 +27,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       {
         project: { id: project.id, name: project.name },
         source: roadmap.source,
-        milestones: roadmap.milestones.filter((milestone) => repos.includes(milestone.repo)),
-        items: [...roadmap.items.filter((item) => item.repo && repos.includes(item.repo)), ...features],
+        milestones: roadmap.milestones.filter((milestone) => matchesRepo(milestone.repo)),
+        items: [...roadmap.items.filter((item) => matchesRepo(item.repo)), ...features],
       },
       { headers: { "cache-control": "no-store" } },
     );

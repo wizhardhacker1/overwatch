@@ -5,6 +5,7 @@ import { fetchGithubSnapshot } from "./github";
 import { fetchPipelines } from "./github-pipeline";
 import { fetchRoadmap } from "./github-roadmap";
 import { fetchBitbucketSnapshot, fetchJiraSprint, getBitbucketAuth, getJiraAuth } from "./providers";
+import { card, pipelineHealthFromRuns, releaseReadiness } from "./command-metrics";
 import { doraFromInputs, prSizeBucket, reviewCoverage, sprintProgress } from "./metrics";
 import { sampleOps } from "./sample-ops";
 import { getGithubTokenForUser } from "./secrets";
@@ -99,6 +100,53 @@ async function loadLiveOps(fetchImpl: typeof fetch) {
     },
     alerts: alertsOut,
     bitbucketRepos: bitbucket?.repos?.length ?? 0,
+    command: liveCommand({ dora, pipelines, github, sprint, qualityBugs: github.security.length, bugRatio: github.pulls.length ? Math.round((github.security.length / Math.max(github.pulls.length, 1)) * 100) : 0 }),
+  };
+}
+
+function liveCommand(input: {
+  dora: ReturnType<typeof doraFromInputs>;
+  pipelines: Awaited<ReturnType<typeof fetchPipelines>>;
+  github: Awaited<ReturnType<typeof fetchGithubSnapshot>>;
+  sprint: { progress: number };
+  qualityBugs: number;
+  bugRatio: number;
+}) {
+  const pipe = pipelineHealthFromRuns(input.pipelines.runs);
+  const readiness = releaseReadiness({
+    passRate: pipe.passRate,
+    sprintProgress: input.sprint.progress,
+    bugRatio: input.bugRatio,
+    changeFailureRate: input.dora.changeFailureRate,
+  });
+  return {
+    nextMilestone: null as string | null,
+    pipeline: [
+      card({ id: "pass", label: "BUILD SUCCESS", value: pipe.passRate, unit: "%", target: 90, higherIsBetter: true, trend: pipe.durationTrend, previous: pipe.passRate }),
+      card({ id: "mean-dur", label: "MEAN DURATION", value: pipe.meanDurationSec, unit: "s", target: 180, higherIsBetter: false, trend: pipe.durationTrend, previous: pipe.meanDurationSec }),
+      card({ id: "p90-dur", label: "P90 DURATION", value: pipe.p90DurationSec, unit: "s", target: 240, higherIsBetter: false, trend: pipe.durationTrend, previous: pipe.p90DurationSec }),
+      card({ id: "queue", label: "QUEUE WAIT", value: null, unit: "m", target: 5, higherIsBetter: false, trend: [], previous: null }),
+      card({ id: "flaky", label: "FLAKY TEST RATE", value: pipe.flakyRate, unit: "%", target: 5, higherIsBetter: false, trend: [pipe.flakyRate], previous: pipe.flakyRate }),
+      card({ id: "mttr-main", label: "MTTR BROKEN MAIN", value: input.dora.mttrHours, unit: "h", target: 4, higherIsBetter: false, trend: [input.dora.mttrHours ?? 0], previous: input.dora.mttrHours }),
+      card({ id: "fail-24h", label: "FAILED RUNS 24H", value: pipe.failed24h, unit: "", target: 0, higherIsBetter: false, trend: [pipe.failed24h], previous: pipe.failed24h }),
+    ],
+    delivery: [
+      card({ id: "deploy", label: "DEPLOY FREQUENCY", value: input.dora.deploymentFrequency, unit: "/day", target: 0.5, higherIsBetter: true, trend: [input.dora.deploymentFrequency], previous: input.dora.deploymentFrequency }),
+      card({ id: "lead", label: "LEAD TIME", value: input.dora.leadTimeHours, unit: "h", target: 24, higherIsBetter: false, trend: [input.dora.leadTimeHours ?? 0], previous: input.dora.leadTimeHours }),
+      card({ id: "cycle-code", label: "CODING", value: input.dora.cycle.codingHours, unit: "h", target: 8, higherIsBetter: false, trend: [input.dora.cycle.codingHours ?? 0], previous: input.dora.cycle.codingHours }),
+      card({ id: "cycle-pickup", label: "PICKUP", value: input.dora.cycle.pickupHours, unit: "h", target: 8, higherIsBetter: false, trend: [input.dora.cycle.pickupHours ?? 0], previous: input.dora.cycle.pickupHours }),
+      card({ id: "cycle-review", label: "REVIEW", value: input.dora.cycle.reviewHours, unit: "h", target: 12, higherIsBetter: false, trend: [input.dora.cycle.reviewHours ?? 0], previous: input.dora.cycle.reviewHours }),
+      card({ id: "cycle-merge", label: "MERGE", value: input.dora.cycle.mergeHours, unit: "h", target: 24, higherIsBetter: false, trend: [input.dora.cycle.mergeHours ?? 0], previous: input.dora.cycle.mergeHours }),
+      card({ id: "throughput", label: "PR THROUGHPUT", value: input.github.pulls.length, unit: "", target: 4, higherIsBetter: true, trend: [input.github.pulls.length], previous: input.github.pulls.length }),
+      card({ id: "cfr", label: "CHANGE FAIL RATE", value: input.dora.changeFailureRate, unit: "%", target: 15, higherIsBetter: false, trend: [input.dora.changeFailureRate ?? 0], previous: input.dora.changeFailureRate }),
+    ],
+    quality: [
+      card({ id: "bug-feature", label: "BUG VS FEATURE", value: input.bugRatio, unit: "%", target: 25, higherIsBetter: false, trend: [input.bugRatio], previous: input.bugRatio }),
+      card({ id: "bugs-trend", label: "OPEN BUGS", value: input.qualityBugs, unit: "", target: 5, higherIsBetter: false, trend: [input.qualityBugs], previous: input.qualityBugs }),
+      card({ id: "wip", label: "WIP", value: input.github.pulls.length, unit: "", target: 6, higherIsBetter: false, trend: [input.github.pulls.length], previous: input.github.pulls.length }),
+      card({ id: "sprint", label: "SPRINT COMPLETION", value: input.sprint.progress, unit: "%", target: 80, higherIsBetter: true, trend: [input.sprint.progress], previous: input.sprint.progress }),
+      card({ id: "ready", label: "RELEASE READINESS", value: readiness, unit: "%", target: 80, higherIsBetter: true, trend: [readiness], previous: readiness }),
+    ],
   };
 }
 

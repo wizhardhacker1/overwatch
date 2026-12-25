@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkline } from "@/components/Sparkline";
+import { Sparkline } from "@/components/charts";
 
 export default function UtilizationPage() {
   const [data, setData] = useState<any>(null);
@@ -59,7 +59,7 @@ export default function UtilizationPage() {
       ) : null}
       <section className="panel">
         <h3>Dashboard LLM tokens by day</h3>
-        <Sparkline values={daily.length ? daily : [0, 0, 0, 0, 0, 0, 0]} />
+        <Sparkline values={daily.length ? daily : [0, 0, 0, 0, 0, 0, 0]} tone="cyan" />
       </section>
       {Array.isArray(data.usage.perUser) ? (
         <section className="panel">

@@ -102,11 +102,17 @@ How to read: each stage is queued, running, passed, failed, or skipped. The runn
 
 What to do: open the failing step logs and fix the first red stage.
 
+### Projects
+
+How to read: `/projects` lists every application discovered from GitHub, Bitbucket, and Jira, plus projects you add. Each card shows health, version, roadmap percent, next milestone, open bugs, and CI status.
+
+What to do: open a project to edit features, vote on ideas, and drag local timeline bars to reschedule. Add feature can optionally create a GitHub issue or Jira ticket if your token has write access and you opt in. Descriptions are sanitized markdown.
+
 ### Roadmap
 
-How to read: milestone bars are closed / total issues. The board groups potential, planned, in progress, and shipped.
+How to read: milestone bars are closed / total issues. The board groups potential, planned, in progress, and shipped, including project features.
 
-What to do: add a local item if you do not use GitHub issues.
+What to do: add a local item if you do not use GitHub issues, or open Projects for the per-application board.
 
 ### Utilization
 

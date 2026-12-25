@@ -1,13 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Logo } from "@/components/Logo";
 
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [appName, setAppName] = useState("Overwatch");
+
+  useEffect(() => {
+    fetch("/api/branding")
+      .then((res) => res.json())
+      .then((data) => setAppName(data.appName ?? "Overwatch"))
+      .catch(() => undefined);
+  }, []);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -29,8 +38,8 @@ export default function LoginPage() {
   return (
     <div className="login-wrap">
       <form className="panel login" onSubmit={onSubmit}>
-        <h1>Overwatch</h1>
-        <p className="muted">Sign in</p>
+        <Logo name={appName} />
+        <p className="muted">Sign in to mission control</p>
         <label>
           Username
           <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />

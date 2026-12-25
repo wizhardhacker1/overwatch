@@ -169,6 +169,50 @@ function migrate(database: DatabaseSync) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL,
+      repos_json TEXT NOT NULL DEFAULT '[]',
+      owners_json TEXT NOT NULL DEFAULT '[]',
+      links_json TEXT NOT NULL DEFAULT '[]',
+      environments_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS project_members (
+      project_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      role TEXT NOT NULL,
+      PRIMARY KEY (project_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS project_features (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      priority TEXT NOT NULL DEFAULT 'medium',
+      status TEXT NOT NULL,
+      owner TEXT,
+      target_date TEXT,
+      start_date TEXT,
+      progress INTEGER NOT NULL DEFAULT 0,
+      linked_repo TEXT,
+      linked_issue TEXT,
+      jira_key TEXT,
+      kind TEXT NOT NULL DEFAULT 'feature',
+      votes INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS project_votes (
+      feature_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      PRIMARY KEY (feature_id, user_id)
+    );
   `);
 
   const addUserId = (table: string) => {

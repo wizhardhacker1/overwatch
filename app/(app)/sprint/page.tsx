@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkline } from "@/components/Sparkline";
+import { BarChart, RingProgress, Sparkline } from "@/components/charts";
 import { HelpLink } from "@/components/HelpLink";
 
 export default function SprintPage() {
@@ -26,12 +26,14 @@ export default function SprintPage() {
       <section className="panel">
         <div className="kicker">BURNDOWN</div>
         <Sparkline values={s.burndown?.length ? s.burndown : [s.committed, s.committed - s.completed]} tone="amber" />
+        <RingProgress value={s.progress} tone="green" />
       </section>
       <section className="panel">
         <div className="kicker">WORK SPLIT</div>
         <div className="row"><span>Bugs</span><span className="mono">{s.split?.bug ?? 0}</span></div>
         <div className="row"><span>Features</span><span className="mono">{s.split?.feature ?? 0}</span></div>
         <div className="row"><span>Tech debt</span><span className="mono">{s.split?.debt ?? 0}</span></div>
+        <BarChart values={[s.split?.bug ?? 0, s.split?.feature ?? 0, s.split?.debt ?? 0]} labels={["Bugs", "Feat", "Debt"]} tone="amber" />
       </section>
     </>
   );

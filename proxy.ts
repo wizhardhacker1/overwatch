@@ -17,7 +17,11 @@ export async function proxy(request: NextRequest) {
   const isPublic =
     PUBLIC_EXACT.has(pathname) ||
     pathname.startsWith("/_next") ||
-    pathname === "/favicon.ico";
+    pathname.startsWith("/fonts/") ||
+    pathname === "/favicon.ico" ||
+    pathname === "/logo.svg" ||
+    pathname === "/icon.svg" ||
+    pathname === "/api/branding";
 
   const sessionCookie = request.cookies.get(SESSION_COOKIE)?.value;
 

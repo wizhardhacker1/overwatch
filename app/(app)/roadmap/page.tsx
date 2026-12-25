@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Gantt } from "@/components/Gantt";
 
 const COLUMNS = [
   ["potential", "Potential"],
@@ -35,14 +37,14 @@ export default function RoadmapPage() {
   }
 
   if (!data) return <p className="muted">Loading roadmap…</p>;
-  const rangeStart = Math.min(...data.items.map((item: any) => Date.parse(item.startDate ?? Date.now())), Date.now() - 86400000);
-  const rangeEnd = Math.max(...data.items.map((item: any) => Date.parse(item.endDate ?? Date.now())), Date.now());
-  const span = Math.max(1, rangeEnd - rangeStart);
 
   return (
     <>
       <p className="kicker">ROADMAP AND FEATURES</p>
       <h2>Program board</h2>
+      <p className="muted">
+        Project-scoped features live in <Link href="/projects">Projects</Link>. This board keeps the cross-project view.
+      </p>
       {data.source === "sample" ? <div className="banner">Sample roadmap plus any local items you add. GitHub text is rendered as plain text.</div> : null}
       <section className="panel">
         <div className="kicker">MILESTONES</div>
@@ -74,20 +76,7 @@ export default function RoadmapPage() {
       </section>
       <section className="panel">
         <div className="kicker">GANTT TIMELINE</div>
-        {data.items.map((item: any) => {
-          const start = Date.parse(item.startDate ?? rangeStart);
-          const end = Date.parse(item.endDate ?? Date.now());
-          const left = ((start - rangeStart) / span) * 100;
-          const width = Math.max(2, ((Math.max(end, start) - start) / span) * 100);
-          return (
-            <div className="gantt-row" key={item.id}>
-              <div className="gantt-label">{item.title}</div>
-              <div className="gantt-track">
-                <span className={`gantt-bar ${item.status}`} style={{ left: `${left}%`, width: `${width}%` }} />
-              </div>
-            </div>
-          );
-        })}
+        <Gantt items={data.items} />
       </section>
       <form className="panel" onSubmit={addItem}>
         <div className="kicker">LOCAL BACKLOG</div>

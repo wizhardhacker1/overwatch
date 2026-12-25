@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { HelpLink } from "@/components/HelpLink";
+import { BarChart, DonutChart } from "@/components/charts";
 
 export default function QualityPage() {
   const [data, setData] = useState<any>(null);
@@ -31,9 +32,14 @@ export default function QualityPage() {
       </section>
       <section className="panel">
         <div className="kicker">PR SIZE DISTRIBUTION</div>
-        {Object.entries(q.prSizes).map(([bucket, count]) => (
-          <div className="row" key={bucket}><span>{bucket.toUpperCase()}</span><span className="mono">{String(count)}</span></div>
-        ))}
+        <BarChart values={Object.values(q.prSizes).map((value) => Number(value))} labels={Object.keys(q.prSizes).map((key) => key.toUpperCase())} tone="magenta" />
+        <DonutChart
+          slices={[
+            { label: "High", value: q.alerts.high, tone: "red" },
+            { label: "Medium", value: q.alerts.medium, tone: "amber" },
+            { label: "Low", value: q.alerts.low, tone: "cyan" },
+          ]}
+        />
       </section>
     </>
   );

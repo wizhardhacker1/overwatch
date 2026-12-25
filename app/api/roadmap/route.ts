@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { withSessionUser } from "@/lib/auth";
 import { fetchRoadmap } from "@/lib/github-roadmap";
+import { discoverProjects, listFeatures, listVisibleProjects } from "@/lib/projects";
 import { guardMutation, guardRead } from "@/lib/guard";
 import { sanitizeText } from "@/lib/safe";
 import { deleteRoadmapRow, getRoadmapRow, upsertRoadmapRow } from "@/lib/store";
@@ -10,7 +11,25 @@ const STATUSES = new Set(["potential", "planned", "in_progress", "shipped"]);
 export async function GET(request: Request) {
   const gate = await guardRead(request);
   if (gate instanceof Response) return gate;
-  return withSessionUser(gate, async () => Response.json(await fetchRoadmap(), { headers: { "cache-control": "no-store" } }));
+  return withSessionUser(gate, async () => {
+    const roadmap = await fetchRoadmap();
+    await discoverProjects();
+    const extras = listVisibleProjects().flatMap((project) =>
+      listFeatures(project.id).map((feature) => ({
+        id: String(feature.id),
+        title: String(feature.title),
+        status: String(feature.status),
+        source: "project" as const,
+        repo: feature.linked_repo ? String(feature.linked_repo) : project.name,
+        progress: Number(feature.progress ?? 0),
+        startDate: feature.start_date ? String(feature.start_date) : null,
+        endDate: feature.target_date ? String(feature.target_date) : null,
+        htmlUrl: null,
+        labels: [project.name],
+      })),
+    );
+    return Response.json({ ...roadmap, items: [...roadmap.items, ...extras] }, { headers: { "cache-control": "no-store" } });
+  });
 }
 
 export async function POST(request: Request) {

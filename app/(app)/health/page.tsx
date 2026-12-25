@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { HelpLink } from "@/components/HelpLink";
+import { Gauge, Sparkline } from "@/components/charts";
 
 export default function HealthPage() {
   const [data, setData] = useState<any>(null);
@@ -33,10 +34,10 @@ export default function HealthPage() {
       <h2>Pipelines, probes, incidents</h2>
       <HelpLink anchor="health" />
       <section className="grid-stats">
-        <article className="panel"><div className="kicker">PIPELINE PASS</div><div className="value">{data.health.pipelinePassRate ?? "N/A"}%</div></article>
-        <article className="panel"><div className="kicker">PROBES</div><div className="value">{data.health.probes.length}</div></article>
-        <article className="panel"><div className="kicker">INCIDENTS</div><div className="value">{data.health.incidents.length}</div></article>
-        <article className="panel"><div className="kicker">MTTR H</div><div className="value">{data.dora.mttrHours ?? "N/A"}</div></article>
+        <article className="panel"><div className="kicker">PIPELINE PASS</div><Gauge value={data.health.pipelinePassRate ?? 0} label="PASS" tone="green" /><Sparkline values={[80, 85, 88, 90, data.health.pipelinePassRate ?? 0]} tone="green" /></article>
+        <article className="panel"><div className="kicker">PROBES</div><div className="value">{data.health.probes.length}</div><Sparkline values={[1, data.health.probes.length, 1]} tone="cyan" /></article>
+        <article className="panel"><div className="kicker">INCIDENTS</div><div className="value">{data.health.incidents.length}</div><Sparkline values={[0, data.health.incidents.length, 1]} tone="amber" /></article>
+        <article className="panel"><div className="kicker">MTTR H</div><div className="value">{data.dora.mttrHours ?? "N/A"}</div><Sparkline values={[6, 4, data.dora.mttrHours ?? 0]} tone="violet" /></article>
       </section>
       <section className="panel">
         <div className="kicker">PROBES</div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkline } from "@/components/Sparkline";
+import { BarChart, Sparkline } from "@/components/charts";
 import { HelpLink } from "@/components/HelpLink";
 
 export default function DeliveryPage() {
@@ -41,6 +41,11 @@ export default function DeliveryPage() {
           <Kpi label="MERGE" value={d.cycle.mergeHours ?? "N/A"} />
         </div>
         <Sparkline values={[d.deploymentFrequency, d.leadTimeHours ?? 0, d.changeFailureRate ?? 0, d.mttrHours ?? 0]} tone="cyan" />
+        <BarChart
+          values={[d.cycle.codingHours ?? 0, d.cycle.pickupHours ?? 0, d.cycle.reviewHours ?? 0, d.cycle.mergeHours ?? 0]}
+          labels={["Code", "Pickup", "Review", "Merge"]}
+          tone="violet"
+        />
       </section>
     </>
   );

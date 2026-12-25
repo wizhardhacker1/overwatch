@@ -40,6 +40,10 @@ Median hours for:
 - Stage status maps GitHub/Bitbucket job conclusions to queued, running, passed, failed, skipped.
 - Running progress = `elapsed / typical duration`, clamped to 4–96%.
 - Pass rate = successful completed runs / completed runs.
+- Mean duration = average completed run length in seconds. P90 is the 90th percentile of those durations.
+- Failed runs last 24h counts completed failures whose created time is within 24 hours.
+- Flaky test rate = percent of repos that recorded both a success and a failure in the current window.
+- Release readiness = `0.35*passRate + 0.25*sprintProgress + 0.20*(100-bugRatio) + 0.20*(100-changeFailureRate)`.
 
 ## Health
 

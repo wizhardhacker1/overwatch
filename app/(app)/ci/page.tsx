@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkline } from "@/components/Sparkline";
+import { Sparkline } from "@/components/charts";
 
 export default function CiPage() {
   const [data, setData] = useState<any>(null);

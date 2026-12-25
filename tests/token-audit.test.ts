@@ -6,6 +6,7 @@ import { GET as roadmapGet } from "../app/api/roadmap/route";
 import { GET as utilizationGet } from "../app/api/utilization/route";
 import { GET as chatGet, POST as chatPost } from "../app/api/chat/route";
 import { GET as integrationsGet } from "../app/api/integrations/route";
+import { GET as projectsGet } from "../app/api/projects/route";
 import { POST as usersPost } from "../app/api/users/route";
 import { prepareChat } from "../lib/llm/chat";
 import { answerDirectly } from "../lib/llm/direct";
@@ -43,7 +44,7 @@ describe("token efficiency audit", () => {
     const spy = vi.spyOn(globalThis, "fetch");
     const cookie = await sessionCookie();
     const headers = { cookie };
-    const routes = [dashboardGet, opsGet, pipelineGet, roadmapGet, utilizationGet, chatGet, integrationsGet];
+    const routes = [dashboardGet, opsGet, pipelineGet, roadmapGet, utilizationGet, chatGet, integrationsGet, projectsGet];
     for (const route of routes) {
       const response = await route(new Request("http://localhost/api/x", { headers }));
       expect(response.status).toBe(200);

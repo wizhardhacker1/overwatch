@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChatPanel } from "@/components/ChatPanel";
+import { CountUp } from "@/components/CountUp";
+import { Gauge, RingProgress, Sparkline } from "@/components/charts";
 import { EmptyState, HelpLink } from "@/components/HelpLink";
-import { Sparkline } from "@/components/Sparkline";
 import { statusDot, useDashboard } from "@/components/useDashboard";
 
 export default function OverviewPage() {
@@ -16,27 +17,73 @@ export default function OverviewPage() {
       .then(setOps)
       .catch(() => setOps(null));
   }, []);
+  const countdown = useMemo(() => formatCountdown(ops?.command?.nextMilestone), [ops?.command?.nextMilestone]);
   if (error) return <p className="banner">Unable to load dashboard.</p>;
   if (!data) return <p className="muted">Loading live snapshot…</p>;
+  const command = ops?.command;
 
   return (
     <>
       <div className="topbar">
         <div>
-          <p className="kicker">SINGLE PANE</p>
-          <h2>Are we on track?</h2>
+          <p className="kicker">FLIGHT DIRECTOR</p>
+          <h2>Pipeline health and delivery speed</h2>
           <p className="muted">{data.source === "sample" ? "Sample data — connect GitHub, Bitbucket, or Jira in the wizard" : data.bot.subtitle}</p>
+        </div>
+        <div>
+          <div className="kicker">NEXT MILESTONE</div>
+          <div className="countdown">{countdown}</div>
         </div>
         <HelpLink anchor="overview" />
       </div>
       {data.source === "sample" ? (
         <EmptyState title="Sample data is showing." next="Open the setup wizard and connect GitHub to replace these numbers with live delivery metrics." />
       ) : null}
+      <section className="layout-balance">
+        <div className="panel">
+          <div className="kicker">PIPELINE HEALTH</div>
+          <div className="grid-metrics">
+            {(command?.pipeline ?? []).map((metric: any) => (
+              <Metric key={metric.id} metric={metric} />
+            ))}
+          </div>
+        </div>
+        <div className="panel">
+          <div className="kicker">DELIVERY SPEED</div>
+          <div className="grid-metrics">
+            {(command?.delivery ?? []).map((metric: any) => (
+              <Metric key={metric.id} metric={metric} />
+            ))}
+          </div>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="kicker">QUALITY AND FLOW</div>
+        <div className="grid-metrics">
+          {(command?.quality ?? []).map((metric: any) => (
+            <Metric key={metric.id} metric={metric} />
+          ))}
+        </div>
+      </section>
       <section className="grid-stats">
-        <Kpi href="/delivery" label="DEPLOY / DAY" value={ops?.dora?.deploymentFrequency ?? "—"} />
-        <Kpi href="/delivery" label="LEAD TIME H" value={ops?.dora?.leadTimeHours ?? "—"} />
-        <Kpi href="/quality" label="BUG RATIO" value={ops?.quality?.bugRatio != null ? `${ops.quality.bugRatio}%` : "—"} />
-        <Kpi href="/sprint" label="SPRINT" value={ops?.sprint?.progress != null ? `${ops.sprint.progress}%` : "—"} />
+        <article className="panel">
+          <div className="kicker">RELEASE READINESS</div>
+          <Gauge value={command?.quality?.find((item: any) => item.id === "ready")?.value ?? 0} label="READY" tone="cyan" />
+        </article>
+        <article className="panel">
+          <div className="kicker">SPRINT RING</div>
+          <RingProgress value={ops?.sprint?.progress ?? 0} tone="green" />
+        </article>
+        <article className="panel">
+          <div className="kicker">CI PASSING</div>
+          <CountUp value={data.stats.ciPassRate ?? 0} suffix="%" />
+          <Sparkline values={data.stats.sparkCi} tone="green" />
+        </article>
+        <article className="panel">
+          <div className="kicker">OPEN PRS</div>
+          <CountUp value={data.stats.openPrs} />
+          <Sparkline values={data.stats.sparkPrs} tone="blue" />
+        </article>
       </section>
       <section className="panel">
         <div className="kicker">BOTTLENECK ALERTS</div>
@@ -47,12 +94,6 @@ export default function OverviewPage() {
             <span className={`dot ${alert.severity === "bad" ? "bad" : "warn"}`} />
           </div>
         ))}
-      </section>
-      <section className="grid-stats">
-        <Stat label="Repos" value={data.stats.repoCount} spark={data.stats.sparkRepos} />
-        <Stat label="Open PRs" value={data.stats.openPrs} spark={data.stats.sparkPrs} />
-        <Stat label="CI Passing" value={data.stats.ciPassRate == null ? "n/a" : `${data.stats.ciPassRate}%`} spark={data.stats.sparkCi} />
-        <Stat label="Security Alerts" value={data.stats.securityAlerts} spark={data.stats.sparkAlerts} />
       </section>
       <section className="layout-2">
         <div className="panel">
@@ -82,7 +123,7 @@ export default function OverviewPage() {
                 {repo.defaultBranch} · {repo.language ?? "n/a"}
               </div>
               <div className="dim">{repo.status.replace("_", " ")}</div>
-              <Sparkline values={repo.activity7d} />
+              <Sparkline values={repo.activity7d} tone={repo.status === "healthy" ? "green" : repo.status === "at_risk" ? "amber" : "red"} />
             </article>
           ))}
         </div>
@@ -91,21 +132,32 @@ export default function OverviewPage() {
   );
 }
 
-function Stat({ label, value, spark }: { label: string; value: string | number; spark: number[] }) {
+function Metric({ metric }: { metric: any }) {
+  const delta = metric.delta;
+  const improved = metric.higherIsBetter ? (delta ?? 0) >= 0 : (delta ?? 0) <= 0;
   return (
-    <article className="panel stat">
-      <div className="label">{label}</div>
-      <div className="value">{value}</div>
-      <Sparkline values={spark} />
+    <article className={`panel metric-card ${metric.tone}`}>
+      <div className="kicker">{metric.label}</div>
+      <div className="value">
+        {metric.value ?? "n/a"}
+        {metric.unit}
+      </div>
+      <div className={`delta ${improved ? "up" : "down"}`}>
+        {delta == null ? "no prior" : `${delta > 0 ? "+" : ""}${delta} vs prior`}
+      </div>
+      <Sparkline values={metric.trend?.length ? metric.trend : [0]} tone={metric.tone === "red" ? "red" : metric.tone === "amber" ? "amber" : metric.tone === "green" ? "green" : "cyan"} />
     </article>
   );
 }
 
-function Kpi({ href, label, value }: { href: string; label: string; value: string | number }) {
-  return (
-    <Link href={href} className="panel">
-      <div className="kicker">{label}</div>
-      <div className="value">{value}</div>
-    </Link>
-  );
+function formatCountdown(iso?: string | null) {
+  if (!iso) return "T- --:--:--";
+  const ms = Date.parse(iso) - Date.now();
+  if (!Number.isFinite(ms)) return "T- --:--:--";
+  const sign = ms >= 0 ? "T-" : "T+";
+  const abs = Math.abs(ms);
+  const days = Math.floor(abs / 86_400_000);
+  const hours = Math.floor((abs % 86_400_000) / 3_600_000);
+  const mins = Math.floor((abs % 3_600_000) / 60_000);
+  return `${sign} ${days}D ${String(hours).padStart(2, "0")}H ${String(mins).padStart(2, "0")}M`;
 }

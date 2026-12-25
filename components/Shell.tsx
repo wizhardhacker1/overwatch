@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Logo } from "./Logo";
 
 const LINKS = [
   ["/", "Overview"],
+  ["/projects", "Projects"],
   ["/delivery", "Delivery"],
   ["/quality", "Quality"],
   ["/sprint", "Sprint"],
@@ -43,17 +45,9 @@ export function Shell({
   return (
     <div className="app-shell">
       <aside className="nav">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
-            ◉
-          </div>
-          <div>
-            <h1>{appName}</h1>
-            <p>OPS</p>
-          </div>
-        </div>
+        <Logo name={appName} />
         {LINKS.map(([href, label]) => (
-          <Link key={href} href={href} className={pathname === href ? "active" : ""}>
+          <Link key={href} href={href} className={pathname === href || pathname.startsWith(`${href}/`) ? "active" : ""}>
             {label}
           </Link>
         ))}
@@ -61,10 +55,19 @@ export function Shell({
           <button className="linkish" onClick={logout} type="button">
             Sign out
           </button>
-          <div>SYSTEM STATUS · ONLINE</div>
+          <div>FLIGHT CONSOLE</div>
         </div>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main">
+        <div className="mission-bar nominal">
+          <span>
+            <i className="pulse" />
+            SYSTEMS NOMINAL
+          </span>
+          <span>TELEMETRY LIVE</span>
+        </div>
+        {children}
+      </main>
     </div>
   );
 }

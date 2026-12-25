@@ -1,5 +1,7 @@
 # Overwatch
 
+![Overwatch logo](public/logo.svg)
+
 Overwatch is an all-in-one software delivery dashboard for engineering managers, Scrum Masters, and DevOps. It puts DORA metrics, code quality, sprint progress, pipeline health, and system probes in one view so teams can see bottlenecks before a release slips.
 
 It is built to answer:
@@ -24,15 +26,20 @@ It is built to answer:
 
 ![Health](docs/screenshots/health.png)
 
+![Projects](docs/screenshots/projects.png)
+
+![Project](docs/screenshots/project.png)
+
 ## Feature tour
 
-- **Overview**: KPI strip and bottleneck alerts
+- **Overview**: pipeline health and delivery speed, with trend, target color, and delta vs the prior period
+- **Projects**: discovered and manual applications, with a per-project feature board, timeline, and ideas backlog
 - **Delivery**: DORA and PR cycle time
 - **Quality**: coverage, alerts, bug ratio, PR size, review coverage
 - **Sprint**: Jira when connected, otherwise GitHub milestones
 - **Health**: pipeline pass rate, URL probes, incidents
 - **CI/CD**: stage-by-stage pipeline telemetry
-- **Roadmap**: milestones, board, Gantt, local items
+- **Roadmap**: milestones, board, Gantt, local items, linked to Projects
 - **Ask Overwatch**: token-lean chat over cached summaries
 
 Guides: [User guide](docs/USER_GUIDE.md), [Admin guide](docs/ADMIN_GUIDE.md), [Metrics](docs/METRICS.md).

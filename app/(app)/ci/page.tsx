@@ -6,6 +6,9 @@ import { DataSourceBadge } from "@/components/HelpLink";
 
 export default function CiPage() {
   const [data, setData] = useState<any>(null);
+  const [audit, setAudit] = useState<any>(null);
+  const [assistText, setAssistText] = useState("");
+  const [yamlRequest, setYamlRequest] = useState("");
   const [logs, setLogs] = useState("");
   const [selected, setSelected] = useState<any>(null);
   const [loadError, setLoadError] = useState("");
@@ -17,6 +20,8 @@ export default function CiPage() {
       return;
     }
     setData(await response.json());
+    const capabilities = await fetch("/api/pipeline/capabilities", { credentials: "same-origin" });
+    if (capabilities.ok) setAudit(await capabilities.json());
   }
 
   useEffect(() => {
@@ -28,6 +33,19 @@ export default function CiPage() {
     const timer = setInterval(load, data.pollMs ?? 60_000);
     return () => clearInterval(timer);
   }, [data?.pollMs]);
+
+  async function assist(kind: "troubleshoot" | "yaml", run?: any) {
+    setAssistText(kind === "yaml" ? "Drafting workflow…" : "Reading failure logs…");
+    const jobId = run?.stages?.find((stage: any) => stage.status === "failed")?.jobId ?? run?.stages?.[0]?.jobId;
+    const response = await fetch("/api/pipeline/capabilities", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(kind === "yaml" ? { kind, request: yamlRequest } : { kind, repo: run?.repo, jobId }),
+    });
+    const json = await response.json();
+    setAssistText(response.ok ? json.text : json.error ?? "Helper failed.");
+  }
 
   async function openLogs(run: any) {
     setSelected(run);
@@ -68,6 +86,35 @@ export default function CiPage() {
       </div>
       <DataSourceBadge source={data.source} error={data.error} />
       {data.source === "sample" ? <div className="banner">Sample pipeline telemetry. Connect GitHub for live workflow jobs and steps.</div> : null}
+      <section className="panel">
+        <div className="kicker">CI/CD CAPABILITIES</div>
+        <p className="muted">Detected from repository workflow files. Missing means the inspected YAML does not show that practice.</p>
+        {audit?.dora ? (
+          <p className="muted">
+            {audit.source === "sample" ? "Sample DORA" : "DORA"} · deploy {audit.dora.deploymentFrequency ?? "n/a"}/day · lead {audit.dora.leadTimeHours ?? "n/a"}h · change fail {audit.dora.changeFailureRate ?? "n/a"}% · MTTR {audit.dora.mttrHours ?? "n/a"}h
+          </p>
+        ) : null}
+        <table>
+          <thead>
+            <tr><th>Capability</th><th>Status</th><th>Evidence</th></tr>
+          </thead>
+          <tbody>
+            {(audit?.capabilities ?? []).map((row: any) => (
+              <tr key={row.id}>
+                <td>{row.name}</td>
+                <td>{row.status}</td>
+                <td className="muted">{row.evidence}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="stack">
+          <textarea value={yamlRequest} onChange={(event) => setYamlRequest(event.target.value)} placeholder="Describe a workflow to draft" />
+          <button className="ghost" type="button" onClick={() => assist("yaml")}>Draft workflow YAML</button>
+          {selected ? <button className="ghost" type="button" onClick={() => assist("troubleshoot", selected)}>Troubleshoot selected failure</button> : null}
+          {assistText ? <pre className="log-view">{assistText}</pre> : null}
+        </div>
+      </section>
       <section className="grid-stats">
         <article className="panel">
           <div className="kicker">PASS RATE TREND</div>
@@ -75,7 +122,7 @@ export default function CiPage() {
         </article>
         <article className="panel">
           <div className="kicker">DURATION TREND (S)</div>
-          <Sparkline values={durations.length ? durations : [0]} tone="cyan" />
+          <Sparkline values={durations.length ? durations : [0]} tone="white" />
         </article>
         <article className="panel">
           <div className="kicker">ACTIVE RUNS</div>

@@ -12,6 +12,8 @@ export default function ProjectDetailPage() {
   const [error, setError] = useState("");
   const [analysis, setAnalysis] = useState<any>(null);
   const [analysisMessage, setAnalysisMessage] = useState("");
+  const [addedTitles, setAddedTitles] = useState<string[]>([]);
+  const [roadmapMessage, setRoadmapMessage] = useState("");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -44,7 +46,7 @@ export default function ProjectDetailPage() {
   }, [params.id]);
 
   async function analyze(force: boolean) {
-    setAnalysisMessage(force ? "Re-analyzing…" : "Analyzing README…");
+    setAnalysisMessage(force ? "Re-analyzing…" : "Analyzing project…");
     const response = await fetch(`/api/projects/${params.id}/readme-analysis`, {
       method: "POST",
       credentials: "same-origin",
@@ -61,12 +63,20 @@ export default function ProjectDetailPage() {
   }
 
   async function addSuggestion(item: { title: string; rationale: string; priority: string }) {
-    await fetch(`/api/projects/${params.id}/features`, {
+    setRoadmapMessage("");
+    const response = await fetch(`/api/projects/${params.id}/features`, {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title: item.title, description: item.rationale, priority: item.priority, status: "potential" }),
+      body: JSON.stringify({ title: item.title, description: item.rationale, priority: item.priority, status: "potential", kind: "feature" }),
     });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setRoadmapMessage(json.error ? `Could not add to roadmap: ${json.error}` : "Could not add to roadmap.");
+      return;
+    }
+    setAddedTitles((current) => (current.includes(item.title) ? current : [...current, item.title]));
+    setRoadmapMessage(`Added "${item.title}" to this project's roadmap.`);
     await load();
   }
 
@@ -118,13 +128,14 @@ export default function ProjectDetailPage() {
         <Link href={`/projects/${data.id}/roadmap`}>Roadmap</Link>
       </nav>
       <section className="panel">
-        <div className="kicker">README ANALYSIS</div>
-        <p className="muted">Runs only when you click. Results are AI-generated and cached by README version.</p>
-        <button className="primary" type="button" onClick={() => analyze(false)}>Analyze README</button>
+        <div className="kicker">PROJECT ANALYSIS</div>
+        <p className="muted">Runs only when you click. Results are AI-generated from the project repository and cached by commit.</p>
+        <button className="primary" type="button" onClick={() => analyze(false)}>Analyze project</button>
         {analysis ? (
           <button className="ghost" type="button" style={{ marginLeft: 8 }} onClick={() => analyze(true)}>Re-analyze</button>
         ) : null}
         {analysisMessage ? <p className="muted">{analysisMessage}</p> : null}
+        {roadmapMessage ? <p className="muted">{roadmapMessage}</p> : null}
         {analysis ? (
           <>
             <p className="dim">Cached {analysis.cachedAt} · {analysis.repo}</p>
@@ -143,7 +154,14 @@ export default function ProjectDetailPage() {
                   <div>{item.title}</div>
                   <div className="muted">{item.rationale} · {item.priority}</div>
                 </div>
-                <button className="ghost" type="button" onClick={() => addSuggestion(item)}>Add to roadmap</button>
+                <button
+                  className="ghost"
+                  type="button"
+                  disabled={addedTitles.includes(item.title) || (data.features ?? []).some((feature: any) => feature.title === item.title)}
+                  onClick={() => addSuggestion(item)}
+                >
+                  {addedTitles.includes(item.title) || (data.features ?? []).some((feature: any) => feature.title === item.title) ? "Added" : "Add to roadmap"}
+                </button>
               </div>
             ))}
           </>
@@ -160,7 +178,7 @@ export default function ProjectDetailPage() {
       <section className="grid-stats">
         <article className="panel"><div className="kicker">HEALTH</div><div className="value">{data.health}</div></article>
         <article className="panel"><div className="kicker">VERSION</div><div className="value">{data.version ?? "n/a"}</div></article>
-        <article className="panel"><div className="kicker">OPEN PRS</div><div className="value">{data.metrics.openPrs}</div><Sparkline values={[1, data.metrics.openPrs, data.metrics.failedRuns + 1]} tone="blue" /></article>
+        <article className="panel"><div className="kicker">OPEN PRS</div><div className="value">{data.metrics.openPrs}</div><Sparkline values={[1, data.metrics.openPrs, data.metrics.failedRuns + 1]} tone="white" /></article>
         <article className="panel"><div className="kicker">CI PASS</div><Gauge value={data.metrics.passRate ?? 0} label="PASS" tone="green" /></article>
       </section>
       <section className="layout-balance">
@@ -236,7 +254,7 @@ export default function ProjectDetailPage() {
       </section>
       <section className="panel">
         <div className="kicker">SCOPED METRICS</div>
-        <BarChart values={[data.metrics.openPrs, data.metrics.failedRuns, data.metrics.alerts]} labels={["PRs", "Fails", "Bugs"]} tone="cyan" />
+        <BarChart values={[data.metrics.openPrs, data.metrics.failedRuns, data.metrics.alerts]} labels={["PRs", "Fails", "Bugs"]} tone="white" />
       </section>
       <section className="panel">
         <div className="kicker">IDEAS BACKLOG</div>

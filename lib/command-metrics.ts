@@ -10,7 +10,7 @@ export type MetricCard = {
   trend: number[];
   previous: number | null;
   delta: number | null;
-  tone: "green" | "amber" | "red" | "cyan" | "blue" | "violet" | "magenta";
+  tone: "green" | "amber" | "red" | "cyan" | "blue" | "violet" | "magenta" | "white";
 };
 
 export function percentile(values: number[], p: number): number | null {
@@ -26,7 +26,7 @@ export function delta(current: number | null, previous: number | null): number |
 }
 
 export function toneForMetric(value: number | null, target: number, higherIsBetter: boolean): MetricCard["tone"] {
-  if (value == null) return "cyan";
+  if (value == null) return "white";
   if (higherIsBetter) {
     if (value >= target) return "green";
     if (value >= target * 0.85) return "amber";

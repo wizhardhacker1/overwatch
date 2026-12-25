@@ -20,6 +20,20 @@ export function githubOwner(): string {
   return optionalEnv("GITHUB_OWNER") ?? "wizhardhacker1";
 }
 
+export function githubApiBase(): string {
+  const raw = (optionalEnv("GITHUB_API_BASE") ?? "https://api.github.com").replace(/\/$/, "");
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("invalid_github_api_base");
+  }
+  const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+  if (url.protocol === "https:" && url.hostname === "api.github.com") return raw;
+  if (local && (url.protocol === "http:" || url.protocol === "https:")) return raw;
+  throw new Error("github_api_base_blocked");
+}
+
 export function githubToken(): string | undefined {
   return optionalEnv("GITHUB_TOKEN");
 }

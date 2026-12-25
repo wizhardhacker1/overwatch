@@ -57,7 +57,7 @@ export default function DeliveryPage() {
           <Kpi label="MERGE" value={d.cycle.mergeHours ?? "N/A"} />
         </div>
         <div className="chart-frame">
-          <Sparkline values={[d.deploymentFrequency, d.leadTimeHours ?? 0, d.changeFailureRate ?? 0, d.mttrHours ?? 0]} tone="cyan" />
+          <Sparkline values={[d.deploymentFrequency, d.leadTimeHours ?? 0, d.changeFailureRate ?? 0, d.mttrHours ?? 0]} tone="white" />
         </div>
         <div className="chart-frame">
         <BarChart

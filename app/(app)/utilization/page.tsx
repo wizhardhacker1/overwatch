@@ -59,7 +59,7 @@ export default function UtilizationPage() {
       ) : null}
       <section className="panel">
         <h3>Dashboard LLM tokens by day</h3>
-        <Sparkline values={daily.length ? daily : [0, 0, 0, 0, 0, 0, 0]} tone="cyan" />
+        <Sparkline values={daily.length ? daily : [0, 0, 0, 0, 0, 0, 0]} tone="white" />
       </section>
       {Array.isArray(data.usage.perUser) ? (
         <section className="panel">

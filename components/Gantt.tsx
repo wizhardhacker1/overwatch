@@ -13,8 +13,8 @@ export type GanttItem = {
 
 const STATUS_COLOR: Record<string, string> = {
   shipped: PALETTE.green,
-  in_progress: PALETTE.cyan,
-  planned: PALETTE.amber,
+  in_progress: PALETTE.white,
+  planned: PALETTE.blue,
   potential: PALETTE.violet,
 };
 
@@ -38,7 +38,7 @@ export function Gantt({
         const end = Date.parse(item.endDate ?? "") || Date.now();
         const left = ((start - rangeStart) / span) * 100;
         const width = Math.max(2, ((Math.max(end, start) - start) / span) * 100);
-        const color = STATUS_COLOR[item.status] ?? PALETTE.blue;
+        const color = STATUS_COLOR[item.status] ?? PALETTE.white;
         return (
           <div className="gantt-row" key={item.id}>
             <div className="gantt-label">{item.title}</div>

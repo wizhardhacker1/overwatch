@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { githubApiBase } from "./env";
 import { fetchGithubSnapshot, fetchLatestRelease } from "./github";
 import { fetchPipelines } from "./github-pipeline";
 import { fetchRoadmap } from "./github-roadmap";
@@ -313,7 +314,7 @@ export async function maybeCreateRemoteTicket(input: {
   if (input.repo && getGithubTokenForUser()) {
     const login = getGithubLoginForUser();
     if (!login) return { created: false as const, error: "GitHub login missing" };
-    const response = await fetchImpl(`https://api.github.com/repos/${login}/${input.repo}/issues`, {
+    const response = await fetchImpl(`${githubApiBase()}/repos/${login}/${input.repo}/issues`, {
       method: "POST",
       headers: {
         Accept: "application/vnd.github+json",
@@ -432,7 +433,7 @@ export async function projectDetail(id: string) {
     links: JSON.parse(row.links_json),
     environments: JSON.parse(row.environments_json),
     features: features.filter((feature) => String(feature.kind) !== "idea"),
-    ideas: features.filter((feature) => String(feature.kind) === "idea" || String(feature.status) === "potential"),
+    ideas: features.filter((feature) => String(feature.kind) === "idea"),
     activity: snapshot.activity.filter((item) => !item.repo || repos.includes(item.repo)).slice(0, 12),
     metrics: {
       openPrs: snapshot.pulls.filter((pull) => repos.includes(pull.repo)).length,

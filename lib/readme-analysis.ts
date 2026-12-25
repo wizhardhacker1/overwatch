@@ -1,5 +1,5 @@
 import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
-import { githubOwner } from "./env";
+import { githubApiBase, githubOwner } from "./env";
 import { getProvider } from "./llm/providers";
 import { chatEnabled, getLlmSettings } from "./llm/settings";
 import { countChatTokens } from "./llm/tokens";
@@ -125,7 +125,7 @@ export async function fetchProjectReadme(projectId: string, fetchImpl: typeof fe
   const repo = repos[0];
   if (!repo || !/^[\w.-]+$/.test(repo)) throw new Error("repo_required");
   const owner = getGithubLoginForUser() ?? githubOwner();
-  const response = await fetchImpl(`https://api.github.com/repos/${owner}/${repo}/readme`, {
+  const response = await fetchImpl(`${githubApiBase()}/repos/${owner}/${repo}/readme`, {
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,

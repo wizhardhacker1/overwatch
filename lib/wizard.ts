@@ -1,3 +1,4 @@
+import { githubApiBase, llmBaseUrlFromEnv } from "./env";
 import { CREDENTIALS_UNREADABLE, getLlmKeyForUser, getPublicSecrets, saveGithubToken, saveLlmKey, storedCredentialsUnreadable, validateGithubToken } from "./secrets";
 import { userKvGet, userKvSet } from "./store";
 import { listProviderStatus } from "./llm/providers";
@@ -51,7 +52,7 @@ function modelsUrl(provider: string): string {
 export async function testGithubConnection(token: string, fetchImpl: typeof fetch = fetch) {
   try {
     const { login } = await validateGithubToken(token, fetchImpl);
-    const repos = await fetchImpl("https://api.github.com/user/repos?per_page=5&affiliation=owner", {
+    const repos = await fetchImpl(`${githubApiBase()}/user/repos?per_page=5&affiliation=owner`, {
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${token}`,
@@ -96,9 +97,12 @@ export async function testLlmConnection(provider: string, key: string, fetchImpl
     headers.Authorization = `Bearer ${probeKey}`;
   }
 
-  const urls = provider === "xai" || provider === "openai_compatible" || !provider
-    ? ["https://api.grok.com/v1/models", "https://api.x.ai/v1/models"]
-    : [modelsUrl(provider)];
+  const override = llmBaseUrlFromEnv();
+  const urls = override
+    ? [`${override.replace(/\/$/, "")}/models`]
+    : provider === "xai" || provider === "openai_compatible" || !provider
+      ? ["https://api.grok.com/v1/models", "https://api.x.ai/v1/models"]
+      : [modelsUrl(provider)];
 
   let lastFailure = mapProviderFailure(new Error("no response"), probeKey);
   for (const url of urls) {

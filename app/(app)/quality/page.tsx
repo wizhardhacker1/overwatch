@@ -37,7 +37,7 @@ export default function QualityPage() {
           slices={[
             { label: "High", value: q.alerts.high, tone: "red" },
             { label: "Medium", value: q.alerts.medium, tone: "amber" },
-            { label: "Low", value: q.alerts.low, tone: "cyan" },
+            { label: "Low", value: q.alerts.low, tone: "white" },
           ]}
         />
       </section>

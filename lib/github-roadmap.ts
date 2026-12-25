@@ -1,4 +1,4 @@
-import { cacheTtlMs } from "./env";
+import { cacheTtlMs, githubApiBase } from "./env";
 import { cached } from "./cache";
 import { currentUser } from "./request-context";
 import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
@@ -16,7 +16,7 @@ async function ghJson(pathname: string, fetchImpl: typeof fetch) {
 async function ghGraphql(query: string, fetchImpl: typeof fetch) {
   const token = getGithubTokenForUser();
   if (!token) return null;
-  const response = await fetchImpl("https://api.github.com/graphql", {
+  const response = await fetchImpl(`${githubApiBase()}/graphql`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,

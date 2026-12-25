@@ -10,6 +10,8 @@ export default function ProjectDetailPage() {
   const params = useParams<{ id: string }>();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
+  const [analysis, setAnalysis] = useState<any>(null);
+  const [analysisMessage, setAnalysisMessage] = useState("");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -35,7 +37,38 @@ export default function ProjectDetailPage() {
 
   useEffect(() => {
     load().catch(() => setError("Unable to load project."));
+    fetch(`/api/projects/${params.id}/readme-analysis`, { credentials: "same-origin" })
+      .then((res) => res.json())
+      .then((json) => setAnalysis(json.analysis ?? null))
+      .catch(() => undefined);
   }, [params.id]);
+
+  async function analyze(force: boolean) {
+    setAnalysisMessage(force ? "Re-analyzing…" : "Analyzing README…");
+    const response = await fetch(`/api/projects/${params.id}/readme-analysis`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ force }),
+    });
+    const json = await response.json();
+    if (!response.ok) {
+      setAnalysisMessage(json.error ?? "Analysis failed.");
+      return;
+    }
+    setAnalysis(json.analysis);
+    setAnalysisMessage(json.analysis?.cached ? "Loaded cached analysis." : "Analysis saved.");
+  }
+
+  async function addSuggestion(item: { title: string; rationale: string; priority: string }) {
+    await fetch(`/api/projects/${params.id}/features`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: item.title, description: item.rationale, priority: item.priority, status: "potential" }),
+    });
+    await load();
+  }
 
   async function addFeature(event: React.FormEvent) {
     event.preventDefault();
@@ -84,6 +117,38 @@ export default function ProjectDetailPage() {
         <Link href={`/projects/${data.id}`} className="active" aria-current="page">Overview</Link>
         <Link href={`/projects/${data.id}/roadmap`}>Roadmap</Link>
       </nav>
+      <section className="panel">
+        <div className="kicker">README ANALYSIS</div>
+        <p className="muted">Runs only when you click. Results are AI-generated and cached by README version.</p>
+        <button className="primary" type="button" onClick={() => analyze(false)}>Analyze README</button>
+        {analysis ? (
+          <button className="ghost" type="button" style={{ marginLeft: 8 }} onClick={() => analyze(true)}>Re-analyze</button>
+        ) : null}
+        {analysisMessage ? <p className="muted">{analysisMessage}</p> : null}
+        {analysis ? (
+          <>
+            <p className="dim">Cached {analysis.cachedAt} · {analysis.repo}</p>
+            <p>{analysis.analysis.appType} · {analysis.analysis.industry}</p>
+            <div className="kicker">CURRENT FEATURES · AI-GENERATED</div>
+            {(analysis.analysis.features ?? []).map((item: any) => (
+              <div className="card" key={item.title}>
+                <div>{item.title}</div>
+                <div className="muted">{item.summary}</div>
+              </div>
+            ))}
+            <div className="kicker">SUGGESTED FEATURES · AI-GENERATED</div>
+            {(analysis.analysis.suggestions ?? []).map((item: any) => (
+              <div className="row" key={item.title}>
+                <div>
+                  <div>{item.title}</div>
+                  <div className="muted">{item.rationale} · {item.priority}</div>
+                </div>
+                <button className="ghost" type="button" onClick={() => addSuggestion(item)}>Add to roadmap</button>
+              </div>
+            ))}
+          </>
+        ) : null}
+      </section>
       <section className="panel">
         <div className="kicker">OVERVIEW</div>
         <div className="safe-md" dangerouslySetInnerHTML={{ __html: data.descriptionHtml || "<p>No description.</p>" }} />

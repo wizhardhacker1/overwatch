@@ -10,6 +10,7 @@ export default function ProjectsPage() {
   const [data, setData] = useState<any>(null);
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
 
   async function load() {
     const response = await fetch("/api/projects", { credentials: "same-origin" });
@@ -33,6 +34,28 @@ export default function ProjectsPage() {
     await load();
   }
 
+  async function analyzeAll() {
+    setAnalyzing(true);
+    const projects = data?.projects ?? [];
+    for (const project of projects) {
+      setMessage(`Analyzing ${project.name}…`);
+      const response = await fetch(`/api/projects/${project.id}/readme-analysis`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ force: false }),
+      });
+      if (!response.ok) {
+        const json = await response.json();
+        setMessage(`${project.name}: ${json.error ?? "analysis failed"}`);
+        setAnalyzing(false);
+        return;
+      }
+    }
+    setMessage("Analyze all finished. Cached projects were skipped.");
+    setAnalyzing(false);
+  }
+
   if (!data) return <p className="muted">Loading projects…</p>;
   return (
     <>
@@ -42,6 +65,9 @@ export default function ProjectsPage() {
       {data.source === "error" ? <div className="banner">{data.error}</div> : null}
       <p className="muted">Discovered from GitHub, Bitbucket, and Jira, plus projects you add. Open a card for features, timeline, and scoped metrics.</p>
       {message ? <p className="banner">{message}</p> : null}
+      <button className="primary" type="button" disabled={analyzing} onClick={() => analyzeAll()}>
+        {analyzing ? "Analyzing…" : "Analyze all"}
+      </button>
       <div className="project-grid">
         {(data.projects ?? []).map((project: any) => (
           <Link className="panel" href={`/projects/${project.id}`} key={project.id}>

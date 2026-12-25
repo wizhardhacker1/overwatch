@@ -1,4 +1,4 @@
-import { cacheTtlMs, useSampleData } from "./env";
+import { cacheTtlMs } from "./env";
 import { cached } from "./cache";
 import { currentUser } from "./request-context";
 import { getGithubLoginForUser, getGithubTokenForUser } from "./secrets";
@@ -37,15 +37,21 @@ async function ghJson(pathname: string, fetchImpl: typeof fetch) {
 
 export async function fetchPipelines(fetchImpl: typeof fetch = fetch) {
   const userId = currentUser()?.id ?? "anon";
-  if (useSampleData() || !getGithubTokenForUser()) {
+  if (!getGithubTokenForUser()) {
     const runs = samplePipelines();
     return summarize(runs, "sample");
   }
-  return cached(`pipeline:${userId}`, Math.min(cacheTtlMs(), 30_000), () => loadLive(fetchImpl));
+  try {
+    return await cached(`pipeline:${userId}`, Math.min(cacheTtlMs(), 30_000), () => loadLive(fetchImpl));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "GitHub pipeline fetch failed.";
+    return { ...summarize([], "sample"), source: "error" as const, error: reason, runs: [] };
+  }
 }
 
 async function loadLive(fetchImpl: typeof fetch) {
   const snapshot = await fetchGithubSnapshot(fetchImpl);
+  if (snapshot.source === "error") throw new Error(snapshot.warnings[0] ?? "GitHub pipeline fetch failed.");
   const owner = getGithubLoginForUser() ?? snapshot.owner;
   const products = loadProducts();
   const runs: PipelineRun[] = [];
@@ -83,7 +89,7 @@ async function loadLive(fetchImpl: typeof fetch) {
   return summarize(runs, "live");
 }
 
-function summarize(runs: PipelineRun[], source: "live" | "sample") {
+function summarize(runs: PipelineRun[], source: "live" | "sample" | "error") {
   const typical = typicalDurations(runs);
   const inProgress = runs.some((run) => run.status === "in_progress" || run.status === "queued");
   const rate = getLastRateLimit();
@@ -102,7 +108,7 @@ function summarize(runs: PipelineRun[], source: "live" | "sample") {
 
 export async function fetchJobLogs(repo: string, jobId: number, fetchImpl: typeof fetch = fetch): Promise<string> {
   if (!/^[\w.-]+$/.test(repo) || !Number.isInteger(jobId) || jobId <= 0) throw new Error("invalid");
-  if (useSampleData() || !getGithubTokenForUser()) {
+  if (!getGithubTokenForUser()) {
     return "Sample log: Test failed at assertion login gate.\nSee the workflow run for full logs.";
   }
   const owner = getGithubLoginForUser();

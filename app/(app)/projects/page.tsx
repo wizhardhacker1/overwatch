@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { RingProgress } from "@/components/charts";
 import { statusDot } from "@/components/useDashboard";
+import { DataSourceBadge } from "@/components/HelpLink";
 
 export default function ProjectsPage() {
   const [data, setData] = useState<any>(null);
@@ -37,6 +38,8 @@ export default function ProjectsPage() {
     <>
       <p className="kicker">APPLICATION PORTFOLIO</p>
       <h2>Projects</h2>
+      <DataSourceBadge source={data.source} error={data.error} />
+      {data.source === "error" ? <div className="banner">{data.error}</div> : null}
       <p className="muted">Discovered from GitHub, Bitbucket, and Jira, plus projects you add. Open a card for features, timeline, and scoped metrics.</p>
       {message ? <p className="banner">{message}</p> : null}
       <div className="project-grid">

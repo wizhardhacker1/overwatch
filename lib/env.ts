@@ -25,8 +25,7 @@ export function githubToken(): string | undefined {
 }
 
 export function useSampleData(): boolean {
-  if (optionalEnv("OVERWATCH_SAMPLE_DATA") === "1") return true;
-  return !githubToken();
+  return optionalEnv("OVERWATCH_SAMPLE_DATA") === "1" && !githubToken();
 }
 
 export function dashboardUsername(): string {

@@ -46,7 +46,8 @@ Guides: [User guide](docs/USER_GUIDE.md), [Admin guide](docs/ADMIN_GUIDE.md), [M
 
 ## Requirements
 
-- Docker and Docker Compose
+- Docker, Docker Compose v2, and git
+- About 4 GB free on Docker's data root
 - Optional: GitHub, Bitbucket, Jira, and LLM credentials created by each user
 
 ## 5-minute quick start
@@ -79,6 +80,14 @@ openssl rand -base64 48
 - **Sample data**: the signed-in user has not saved a GitHub token.
 - **Chat disabled**: save an LLM key in the wizard or Settings.
 - **Probe rejected**: use a public `https` URL, not localhost or a private IP.
+- **`unknown flag: --env-file`**: Docker Compose v2 is missing, so `docker compose` is parsed as a `docker` flag. Install Compose v2, then rerun `./overwatch-setup.sh`.
+  - Debian/Ubuntu/Kali: `sudo apt-get install -y docker-compose-plugin` or `sudo apt-get install -y docker-compose`
+  - Fedora/RHEL: `sudo dnf install -y docker-compose-plugin`
+  - Arch: `sudo pacman -S docker-compose`
+  - macOS/Windows: install Docker Desktop
+- **ENOSPC / no space left on device** during `npm ci` or `docker compose up --build`: free about 4 GB on Docker's data root, then prune unused images: `docker system prune -af` and `docker builder prune -af`.
+- **Private-repo clone fails**: run `gh auth login`, or clone with a token: `git clone https://<token>@github.com/wizhardhacker1/overwatch.git`.
+- **Docker permission denied**: `sudo usermod -aG docker "$USER"`, then log out and back in, or run `sudo ./overwatch-setup.sh`.
 
 ## Security model
 

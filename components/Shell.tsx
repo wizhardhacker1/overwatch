@@ -86,6 +86,12 @@ export function Shell({
     });
   }
 
+  async function refreshNow() {
+    const response = await fetch("/api/refresh", { method: "POST", credentials: "same-origin" });
+    if (!response.ok) return;
+    window.location.reload();
+  }
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     router.push("/login");
@@ -130,7 +136,10 @@ export function Shell({
             <i className="pulse" />
             SYSTEMS NOMINAL
           </span>
-          <span>TELEMETRY LIVE</span>
+          <span className="sync-controls">
+            <span id="sync-status">TELEMETRY LIVE</span>
+            <button className="ghost" type="button" onClick={() => refreshNow()}>Refresh now</button>
+          </span>
         </div>
         {children}
       </main>

@@ -176,7 +176,7 @@ export default function ProjectDetailPage() {
         <div className="muted">Links: {(data.links ?? []).join(", ") || "none"}</div>
       </section>
       <section className="grid-stats">
-        <article className="panel"><div className="kicker">HEALTH</div><div className="value">{data.health}</div></article>
+        <article className="panel"><div className="kicker">HEALTH</div><div className="value">{data.health}</div>{(data.healthReasons ?? []).map((reason: string) => <div className="muted" key={reason}>{reason}</div>)}</article>
         <article className="panel"><div className="kicker">VERSION</div><div className="value">{data.version ?? "n/a"}</div></article>
         <article className="panel"><div className="kicker">OPEN PRS</div><div className="value">{data.metrics.openPrs}</div><Sparkline values={[1, data.metrics.openPrs, data.metrics.failedRuns + 1]} tone="white" /></article>
         <article className="panel"><div className="kicker">CI PASS</div><Gauge value={data.metrics.passRate ?? 0} label="PASS" tone="green" /></article>

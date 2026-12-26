@@ -6,6 +6,8 @@ export function sampleSnapshot(owner = "wizhardhacker1"): DashboardSnapshot {
   return {
     source: "sample",
     fetchedAt: new Date().toISOString(),
+    syncedAt: new Date().toISOString(),
+    cached: false,
     owner,
     bot: {
       name: "Elon",
@@ -31,6 +33,7 @@ export function sampleSnapshot(owner = "wizhardhacker1"): DashboardSnapshot {
       repo("legacy-auth", "Java", "needs_attention", [0, 1, 0, 1, 0, 0, 1], 1, 1, 1),
       repo("ops-infra", "HCL", "healthy", [1, 1, 1, 2, 1, 2, 2], 0, 0, 0),
     ],
+    issues: [],
     pulls: [
       pull(12, "Harden token scopes", "HIVE-SECURITY", "cursoragent", ago(12), true),
       pull(8, "Fix flaky checkout test", "Nexus-Trader", "mochi", ago(40), true),
@@ -81,9 +84,18 @@ function repo(
     htmlUrl: `https://github.com/wizhardhacker1/${name}`,
     pushedAt: new Date().toISOString(),
     openPrs,
+    openIssues: 0,
     failedRuns,
     alerts,
     status,
+    healthReasons:
+      status === "healthy"
+        ? []
+        : [
+            ...(failedRuns ? ["CI failed"] : []),
+            ...(alerts ? [`${alerts} open security alert${alerts === 1 ? "" : "s"}`] : []),
+          ],
+    links: [],
     activity7d,
   };
 }
@@ -94,6 +106,7 @@ function pull(number: number, title: string, repoName: string, author: string, c
     number,
     title,
     repo: repoName,
+    state: "open",
     author,
     htmlUrl: `https://github.com/wizhardhacker1/${repoName}/pull/${number}`,
     createdAt,

@@ -22,6 +22,15 @@ export function cacheClear(): void {
   inflight.clear();
 }
 
+export function cacheDeleteMatching(fragment: string): void {
+  for (const key of store.keys()) {
+    if (key.includes(fragment)) store.delete(key);
+  }
+  for (const key of inflight.keys()) {
+    if (key.includes(fragment)) inflight.delete(key);
+  }
+}
+
 export async function cached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
   const hit = cacheGet<T>(key);
   if (hit !== undefined) return hit;

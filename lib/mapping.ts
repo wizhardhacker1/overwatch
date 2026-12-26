@@ -20,6 +20,9 @@ export type GhPull = {
   html_url?: string;
   created_at?: string;
   updated_at?: string;
+  closed_at?: string | null;
+  merged_at?: string | null;
+  state?: string;
   draft?: boolean;
   user?: { login?: string } | null;
   head?: { ref?: string } | null;
@@ -53,6 +56,8 @@ export function mapRepo(raw: GhRepo, extras?: Partial<RepoHealth>): RepoHealth {
   const openPrs = extras?.openPrs ?? 0;
   const failedRuns = extras?.failedRuns ?? 0;
   const alerts = extras?.alerts ?? 0;
+  const openIssues = extras?.openIssues ?? 0;
+  const healthReasons = extras?.healthReasons ?? healthReasonsFor({ openPrs, failedRuns, alerts, openIssues, stalePrs: 0, latestFailed: failedRuns > 0 });
   return {
     name,
     fullName: sanitizeText(raw.full_name, 140) || name,
@@ -62,16 +67,50 @@ export function mapRepo(raw: GhRepo, extras?: Partial<RepoHealth>): RepoHealth {
     htmlUrl: safeHttpUrl(raw.html_url) ?? "",
     pushedAt: raw.pushed_at ?? raw.updated_at ?? null,
     openPrs,
+    openIssues,
     failedRuns,
     alerts,
-    status: extras?.status ?? healthStatus(openPrs, failedRuns, alerts),
+    status: extras?.status ?? healthStatus({ openPrs, alerts, openIssues, stalePrs: 0, latestFailed: failedRuns > 0 }),
+    healthReasons,
+    links: extras?.links ?? [],
     activity7d: extras?.activity7d ?? [0, 0, 0, 0, 0, 0, 0],
   };
 }
 
-export function healthStatus(openPrs: number, failedRuns: number, alerts: number): RepoHealthStatus {
-  if (failedRuns > 0 || alerts >= 3) return "needs_attention";
-  if (openPrs > 2 || alerts > 0) return "at_risk";
+export function isOpenPull(raw: GhPull): boolean {
+  if (raw.merged_at || raw.closed_at) return false;
+  if (raw.state && raw.state !== "open") return false;
+  return true;
+}
+
+export function healthReasonsFor(input: {
+  openPrs: number;
+  failedRuns: number;
+  alerts: number;
+  openIssues: number;
+  stalePrs: number;
+  latestFailed: boolean;
+  latestRunName?: string | null;
+  prNumbers?: number[];
+}): string[] {
+  const reasons: string[] = [];
+  if (input.latestFailed) reasons.push(`Latest default-branch CI run failed${input.latestRunName ? `: ${input.latestRunName}` : ""}`);
+  if (input.alerts > 0) reasons.push(`${input.alerts} open security alert${input.alerts === 1 ? "" : "s"}`);
+  if (input.stalePrs > 0) reasons.push(`${input.stalePrs} stale open pull request${input.stalePrs === 1 ? "" : "s"}`);
+  else if (input.openPrs > 0) reasons.push(`${input.openPrs} open pull request${input.openPrs === 1 ? "" : "s"}${input.prNumbers?.length ? `: ${input.prNumbers.map((n) => `#${n}`).join(", ")}` : ""}`);
+  if (input.openIssues > 0) reasons.push(`${input.openIssues} open issue${input.openIssues === 1 ? "" : "s"}`);
+  return reasons;
+}
+
+export function healthStatus(input: {
+  openPrs: number;
+  alerts: number;
+  openIssues: number;
+  stalePrs: number;
+  latestFailed: boolean;
+}): RepoHealthStatus {
+  if (input.latestFailed || input.alerts >= 3 || input.stalePrs > 0) return "needs_attention";
+  if (input.openPrs > 0 || input.alerts > 0 || input.openIssues > 0) return "at_risk";
   return "healthy";
 }
 
@@ -84,6 +123,7 @@ export function mapPull(raw: GhPull, repoFallback = ""): PullItem {
     number: Number(raw.number ?? 0),
     title: truncateTitle(raw.title, 120),
     repo,
+    state: raw.state === "closed" || raw.merged_at || raw.closed_at ? "closed" : "open",
     author,
     htmlUrl: safeHttpUrl(raw.html_url) ?? "",
     createdAt: raw.created_at ?? new Date().toISOString(),

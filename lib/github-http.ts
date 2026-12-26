@@ -18,6 +18,12 @@ export function getLastRateLimit(): GithubRateLimit {
   return lastRateLimit;
 }
 
+export function clearGithubEtags(userId: string): void {
+  for (const key of etags.keys()) {
+    if (key.startsWith(`${userId}:`)) etags.delete(key);
+  }
+}
+
 function rememberRateLimit(response: Response) {
   const remaining = response.headers.get("x-ratelimit-remaining");
   const limit = response.headers.get("x-ratelimit-limit");

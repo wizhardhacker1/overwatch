@@ -37,6 +37,46 @@ export default function OverviewPage() {
         <HelpLink anchor="overview" />
       </div>
       <DataSourceBadge source={data.source} error={data.warnings?.[0]} />
+      <section className="panel">
+        <div className="kicker">ATTENTION & ISSUES</div>
+        <p className="muted">
+          Last synced {data.syncedAt ?? data.fetchedAt} · {data.cached ? "cached" : "live"}
+        </p>
+        {(data.repos ?? []).filter((repo: any) => repo.status !== "healthy" || (repo.healthReasons ?? []).length).length === 0 && (data.issues ?? []).length === 0 ? (
+          <p>All clear — no repos need attention</p>
+        ) : (
+          <>
+            {(data.repos ?? [])
+              .filter((repo: any) => repo.status !== "healthy" || (repo.healthReasons ?? []).length)
+              .map((repo: any) => (
+                <article className="card" key={repo.fullName}>
+                  <div>
+                    <span className={`dot ${statusDot(repo.status)}`} />
+                    {repo.name} · {repo.status}
+                  </div>
+                  {(repo.healthReasons ?? []).map((reason: string) => (
+                    <div className="muted" key={reason}>{reason}</div>
+                  ))}
+                  <div className="dim">
+                    PRs {repo.openPrs} · issues {repo.openIssues ?? 0} · alerts {repo.alerts}
+                  </div>
+                  <div className="stack">
+                    {(repo.links ?? []).map((link: { label: string; href: string }) => (
+                      <a key={link.href + link.label} href={link.href} target="_blank" rel="noreferrer">{link.label}</a>
+                    ))}
+                    <a href="/repos">Repo Health</a>
+                  </div>
+                </article>
+              ))}
+            {(data.issues ?? []).map((issue: any) => (
+              <div className="row" key={`${issue.repo}-${issue.number}`}>
+                <span>#{issue.number} {issue.repo} · {issue.title}</span>
+                <a href={issue.htmlUrl} target="_blank" rel="noreferrer">Open issue</a>
+              </div>
+            ))}
+          </>
+        )}
+      </section>
       {data.source === "sample" ? (
         <EmptyState title="Sample data is showing." next="Open the setup wizard and connect GitHub to replace these numbers with live delivery metrics." />
       ) : null}

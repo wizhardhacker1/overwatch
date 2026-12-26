@@ -85,7 +85,7 @@ export function enrollmentSecret(): string | undefined {
 }
 
 export function cacheTtlMs(): number {
-  return clampInt(process.env.GITHUB_CACHE_TTL_MS, 15_000, 15 * 60_000, 90_000);
+  return clampInt(process.env.GITHUB_CACHE_TTL_MS, 60_000, 120_000, 90_000);
 }
 
 export function llmProviderFromEnv(): LlmProviderId {

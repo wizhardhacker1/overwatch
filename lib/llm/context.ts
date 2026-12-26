@@ -36,7 +36,7 @@ export function buildCompactContext(snapshot: DashboardSnapshot, question: strin
   const wantsCi = /fail|build|ci|workflow|action|pipeline|today/.test(q);
   const wantsPr = /pr|pull|review/.test(q);
   const wantsSec = /secur|alert|cve|depend|bug/.test(q);
-  const wantsRepo = /repo|health|product|app/.test(q);
+  const wantsRepo = /repo|attention|issue|needs_attention|product|app/.test(q);
   const wantsSprint = /sprint|goal|milestone|on track/.test(q);
   const wantsDora = /dora|deploy|lead time|mttr|frequency|incident/.test(q);
   const wantsLogs = /log|diff|stack|trace/.test(q);
@@ -73,8 +73,13 @@ export function buildCompactContext(snapshot: DashboardSnapshot, question: strin
     }
   }
   if (wantsRepo) {
+    const explain = /attention|why|issue|sync/.test(q);
+    if (explain) lines.push(`sync=${snapshot.syncedAt ?? snapshot.fetchedAt}`);
     for (const repo of snapshot.repos.slice(0, 8)) {
-      lines.push(`- repo ${repo.name} ${repo.status} prs=${repo.openPrs} alerts=${repo.alerts}`);
+      lines.push(`- repo ${repo.name} ${repo.status} prs=${repo.openPrs} alerts=${repo.alerts}${explain && repo.healthReasons.length ? ` reasons=${repo.healthReasons.join("; ")}` : ""}`);
+    }
+    for (const issue of snapshot.issues.slice(0, 4)) {
+      lines.push(`- issue #${issue.number} ${issue.repo} ${truncateTitle(issue.title, 40)}`);
     }
   }
   if (wantsLogs) {

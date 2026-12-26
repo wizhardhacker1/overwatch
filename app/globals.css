@@ -144,6 +144,7 @@ label.muted select { width: auto; min-width: 140px; }
   font-size: 12px;
   letter-spacing: 0.12em;
 }
+.sync-controls { display: flex; align-items: center; gap: 8px; }
 .mission-bar.nominal { color: var(--data-green); }
 .mission-bar.degraded { color: var(--data-amber); }
 .mission-bar.anomaly { color: var(--data-red); }

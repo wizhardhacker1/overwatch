@@ -368,7 +368,6 @@ export async function projectCard(
   const repos = JSON.parse(row.repos_json) as string[];
   const repoCards = snapshot.repos.filter((repo) => repos.includes(repo.name));
   const alerts = snapshot.security.filter((alert) => repos.includes(alert.repo)).length;
-  const failed = pipelines.runs.filter((run) => repos.includes(run.repo) && run.conclusion === "failure").length;
   const items = roadmap.items.filter((item) => item.repo && repos.includes(item.repo));
   const features = listFeatures(row.id);
   const featureDone = features.filter((feature) => String(feature.status) === "shipped").length;
@@ -380,17 +379,20 @@ export async function projectCard(
       : 0;
   const next = roadmap.milestones.find((milestone) => repos.includes(milestone.repo));
   const release = repoCards[0] ? await fetchLatestRelease(repoCards[0].fullName) : null;
-  const health = repoCards.some((repo) => repo.status === "needs_attention") || failed
+  const health = repoCards.some((repo) => repo.status === "needs_attention")
     ? "needs_attention"
-    : alerts
+    : repoCards.some((repo) => repo.status === "at_risk") || alerts
       ? "at_risk"
       : "healthy";
+  const healthReasons = repoCards.flatMap((repo) => repo.healthReasons.map((reason) => `${repo.name}: ${reason}`));
   const ciRun = pipelines.runs.find((run) => repos.includes(run.repo)) ?? snapshot.ci.find((run) => repos.includes(run.repo));
   return {
     id: row.id,
     name: row.name,
     source: row.source,
     health,
+    healthReasons,
+    syncedAt: snapshot.syncedAt ?? snapshot.fetchedAt,
     version: release,
     roadmapDone,
     nextMilestone: next?.dueOn ?? null,

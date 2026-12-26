@@ -11,10 +11,22 @@ export type RepoHealth = {
   htmlUrl: string;
   pushedAt: string | null;
   openPrs: number;
+  openIssues: number;
   failedRuns: number;
   alerts: number;
   status: RepoHealthStatus;
+  healthReasons: string[];
+  links: Array<{ label: string; href: string }>;
   activity7d: number[];
+};
+
+export type IssueItem = {
+  id: number;
+  number: number;
+  title: string;
+  repo: string;
+  htmlUrl: string;
+  createdAt: string;
 };
 
 export type PullItem = {
@@ -22,6 +34,7 @@ export type PullItem = {
   number: number;
   title: string;
   repo: string;
+  state: string;
   author: string;
   htmlUrl: string;
   createdAt: string;
@@ -76,6 +89,8 @@ export type AgentActivity = {
 export type DashboardSnapshot = {
   source: DataSource;
   fetchedAt: string;
+  syncedAt: string;
+  cached: boolean;
   owner: string;
   bot: {
     name: string;
@@ -95,6 +110,7 @@ export type DashboardSnapshot = {
   };
   repos: RepoHealth[];
   pulls: PullItem[];
+  issues: IssueItem[];
   ci: CiRun[];
   security: AlertItem[];
   activity: ActivityItem[];

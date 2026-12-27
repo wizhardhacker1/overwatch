@@ -135,11 +135,11 @@ export default function CiPage() {
       <section className="grid-stats">
         <article className="panel">
           <div className="kicker">PASS RATE TREND</div>
-          <Sparkline values={passSeries.length ? passSeries : [0]} tone="green" />
+          <Sparkline values={passSeries.length ? passSeries : [0]} tone="green" compare />
         </article>
         <article className="panel">
           <div className="kicker">DURATION TREND (S)</div>
-          <Sparkline values={durations.length ? durations : [0]} tone="white" />
+          <Sparkline values={durations.length ? durations : [0]} tone="amber" />
         </article>
         <article className="panel">
           <div className="kicker">ACTIVE RUNS</div>

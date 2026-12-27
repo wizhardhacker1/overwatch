@@ -119,12 +119,12 @@ export default function OverviewPage() {
         <article className="panel">
           <div className="kicker">CI PASSING</div>
           <CountUp value={data.stats.ciPassRate ?? 0} suffix="%" />
-          <Sparkline values={data.stats.sparkCi} tone="green" />
+          <Sparkline values={data.stats.sparkCi} tone="green" compare />
         </article>
         <article className="panel">
           <div className="kicker">OPEN PRS</div>
           <CountUp value={data.stats.openPrs} />
-          <Sparkline values={data.stats.sparkPrs} tone="white" />
+          <Sparkline values={data.stats.sparkPrs} tone="magenta" />
         </article>
       </section>
       <section className="panel">
@@ -187,7 +187,7 @@ function Metric({ metric }: { metric: any }) {
       <div className={`delta ${improved ? "up" : "down"}`}>
         {delta == null ? "no prior" : `${delta > 0 ? "+" : ""}${delta} vs prior`}
       </div>
-      <Sparkline values={metric.trend?.length ? metric.trend : [0]} tone={metric.tone === "red" ? "red" : metric.tone === "amber" ? "amber" : metric.tone === "green" ? "green" : "white"} />
+      <Sparkline values={metric.trend?.length ? metric.trend : [0]} tone={metric.tone === "red" ? "red" : metric.tone === "amber" ? "amber" : metric.tone === "green" ? "green" : metric.tone === "magenta" ? "magenta" : "white"} />
     </article>
   );
 }

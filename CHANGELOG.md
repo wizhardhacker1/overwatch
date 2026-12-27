@@ -11,6 +11,7 @@
 - Project analysis accepts longer JSON replies and shows a clear error when a model response is truncated or malformed.
 - CI/CD is a GitHub Actions control plane with templates, runners, rollouts, GitOps targets, promotion gates, OIDC generators, flaky-test quarantine, and DORA bottlenecks.
 - Repo health counts only open pull requests, explains needs-attention reasons, and can refresh live GitHub data on demand.
+- Full-width mission header with a larger Overwatch emblem, and SpaceX flight-console telemetry traces on Overview and CI/CD.
 
 ## v1.0.0 — 2026-12-24
 

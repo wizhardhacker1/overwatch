@@ -1,17 +1,17 @@
 export const PALETTE = {
-  cyan: "#FFFFFF",
+  cyan: "#2EA8FF",
   blue: "#d5dbe0",
-  green: "#7d9a78",
-  amber: "#b59a62",
-  red: "#b56b6b",
+  green: "#22FF66",
+  amber: "#FFB800",
+  red: "#FF2E43",
   violet: "#aeb6bd",
-  magenta: "#d5dbe0",
+  magenta: "#D926FF",
   white: "#FFFFFF",
 } as const;
 
 export type PaletteName = keyof typeof PALETTE;
 
-export const SERIES_COLORS = [PALETTE.white, PALETTE.blue, PALETTE.green, PALETTE.amber, PALETTE.red, PALETTE.violet, PALETTE.magenta];
+export const SERIES_COLORS = [PALETTE.white, PALETTE.green, PALETTE.amber, PALETTE.red, PALETTE.magenta, PALETTE.cyan, PALETTE.blue];
 
 export function paletteColor(name: PaletteName | undefined, fallback: PaletteName = "white"): string {
   return PALETTE[name ?? fallback];

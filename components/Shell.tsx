@@ -63,6 +63,10 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function reposNeedAttention(payload: { repos?: Array<{ status?: string }> } | null) {
+  return (payload?.repos ?? []).some((repo) => repo.status === "needs_attention" || repo.status === "at_risk");
+}
+
 export function Shell({
   appName,
   children,
@@ -73,9 +77,30 @@ export function Shell({
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const [attention, setAttention] = useState(false);
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem("ow-nav-collapsed") === "1");
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStatus() {
+      try {
+        const response = await fetch("/api/dashboard", { credentials: "same-origin" });
+        if (!response.ok) return;
+        const json = (await response.json()) as { repos?: Array<{ status?: string }> };
+        if (!cancelled) setAttention(reposNeedAttention(json));
+      } catch {
+        if (!cancelled) setAttention(false);
+      }
+    }
+    loadStatus();
+    const timer = setInterval(loadStatus, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, []);
 
   function toggleNav() {
@@ -100,9 +125,21 @@ export function Shell({
 
   return (
     <div className={`app-shell${collapsed ? " nav-collapsed" : ""}`}>
+      <header className="top-header">
+        <Logo name={appName} size={48} />
+        <div className="header-telemetry">
+          <span className={`status-badge ${attention ? "alert" : "nominal"}`}>
+            <i className="pulse" />
+            {attention ? "ATTENTION REQUIRED" : "SYSTEMS NOMINAL"}
+          </span>
+          <span id="sync-status">TELEMETRY LIVE</span>
+          <button className="ghost" type="button" onClick={() => refreshNow()}>
+            Refresh now
+          </button>
+        </div>
+      </header>
       <aside className="nav" aria-label="Primary">
         <div className="nav-top">
-          <Logo name={appName} compact={collapsed} />
           <button className="nav-toggle" type="button" onClick={toggleNav} aria-expanded={!collapsed} aria-controls="primary-nav">
             {collapsed ? "Expand" : "Collapse"}
           </button>
@@ -130,19 +167,7 @@ export function Shell({
           <div>FLIGHT CONSOLE</div>
         </div>
       </aside>
-      <main className="main">
-        <div className="mission-bar nominal">
-          <span>
-            <i className="pulse" />
-            SYSTEMS NOMINAL
-          </span>
-          <span className="sync-controls">
-            <span id="sync-status">TELEMETRY LIVE</span>
-            <button className="ghost" type="button" onClick={() => refreshNow()}>Refresh now</button>
-          </span>
-        </div>
-        {children}
-      </main>
+      <main className="main">{children}</main>
     </div>
   );
 }

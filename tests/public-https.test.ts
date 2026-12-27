@@ -134,6 +134,8 @@ describe("public https setup", () => {
   it("keeps public-mode port 3000 unpublished and gives the app an egress network", () => {
     const compose = fs.readFileSync(path.join(process.cwd(), "docker-compose.public.yml"), "utf8");
     expect(compose).toContain("ports: !override []");
+    expect(compose).toContain("${CADDY_HTTP_PORT:-80}:8080");
+    expect(compose).toContain("${CADDY_HTTPS_PORT:-443}:8443");
     expect(compose).toMatch(/backend:\n\s+internal: true/);
     expect(compose).toMatch(/overwatch:[\s\S]*networks:\n\s+- backend\n\s+- egress/);
     expect(compose).toMatch(/caddy:[\s\S]*networks:\n\s+- frontend\n\s+- backend/);

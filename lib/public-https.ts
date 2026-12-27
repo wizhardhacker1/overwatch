@@ -11,7 +11,12 @@ export function firstHeaderValue(value: string | null): string {
 }
 
 export function normalizeHost(host: string): string {
-  return host.trim().toLowerCase().replace(/:443$/, "");
+  const value = host.trim().toLowerCase();
+  if (value.startsWith("[")) {
+    const end = value.indexOf("]");
+    return end >= 0 ? value.slice(0, end + 1) : value;
+  }
+  return value.replace(/:\d+$/, "");
 }
 
 export function fromTrustedProxy(request: Request): boolean {

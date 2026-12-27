@@ -2,21 +2,43 @@
 
 ![Overwatch logo](public/logo.svg)
 
-Overwatch is an all-in-one software delivery dashboard for engineering managers, Scrum Masters, and DevOps. It puts DORA metrics, code quality, sprint progress, pipeline health, and system probes in one view so teams can see bottlenecks before a release slips.
+Overwatch is a software delivery command center for engineering managers, Scrum Masters, and DevOps. It puts DORA metrics, code quality, sprint progress, pipeline health, repository attention, and a GitHub Actions control plane in one view.
 
 It is built to answer:
 
 - Are we spending too much time on bugs?
 - Is our release pipeline healthy?
 - Are we on track to hit sprint goals?
+- Which repositories need attention right now, and why?
+
+## SpaceX flight-console UI
+
+The signed-in shell uses a full-width top header with a 48px Overwatch emblem, `OVERWATCH`, and `MISSION CONTROL`. The right side of that header shows `SYSTEMS NOMINAL`, or a `#FF2E43` `ATTENTION REQUIRED` pill when a repository is `at_risk` or `needs_attention`, plus `TELEMETRY LIVE` and `Refresh now`. The sidebar starts below the header with Collapse and the Command, Delivery, Fleet, and System sections.
+
+Chrome stays monochrome:
+
+| Token | Hex | Use |
+| --- | --- | --- |
+| Sensational Black | `#0F1112` | Page background and plot wells |
+| Frost Black | `#181C1F` | Header, sidebar, cards |
+| Heather Black | `#22272B` | Hairline borders, gridlines, hover |
+| Full White | `#FFFFFF` | Text, ticks, primary buttons |
+
+Telemetry traces, progress bars, and live status indicators use luminous plot colors only: green `#22FF66`, red `#FF2E43`, amber `#FFB800`, magenta `#D926FF`, and cyan `#2EA8FF` as a comparison trace inside multi-line plots.
 
 ![Sign in](docs/screenshots/login.png)
 
 ![Overview](docs/screenshots/overview.png)
 
-![Pipeline](docs/screenshots/pipeline.png)
+![CI/CD control plane](docs/screenshots/pipeline.png)
+
+![CI/CD templates](docs/screenshots/ci-templates.png)
+
+![Project analysis](docs/screenshots/project.png)
 
 ![Roadmap](docs/screenshots/roadmap.png)
+
+![Project roadmap](docs/screenshots/project-roadmap.png)
 
 ![Delivery](docs/screenshots/delivery.png)
 
@@ -28,19 +50,28 @@ It is built to answer:
 
 ![Projects](docs/screenshots/projects.png)
 
-![Project](docs/screenshots/project.png)
-
 ## Feature tour
 
-- **Overview**: pipeline health and delivery speed, with trend, target color, and delta vs the prior period
-- **Projects**: discovered and manual applications, with a per-project feature board, timeline, and ideas backlog
+- **Overview**: Attention & Issues panel with explicit `healthReasons`, open GitHub issues (pull requests excluded), last-sync time, pipeline health, delivery speed, and telemetry plots. `Refresh now` clears the signed-in user's GitHub snapshot and ETag cache, then reloads live state.
+- **Repo health**: open pull-request counts ignore closed and merged PRs. `needs_attention` uses the latest completed default-branch CI result, open alerts, stale open PRs, and open issues. Every flagged repo lists the exact reasons.
+- **Caching**: GitHub reads use a short TTL (`GITHUB_CACHE_TTL_MS`, default 90s, clamped to 60–120s) and per-user ETag revalidation.
+- **Projects**: discovered and manual applications, per-project feature board, timeline, and ideas backlog. **Analyze project** runs only on click, inspects repository metadata, languages, tree, manifests, workflows, and README, caches the JSON result per user by commit SHA, and never spends tokens automatically. Suggested features can be added to that project's roadmap.
 - **Delivery**: DORA and PR cycle time
 - **Quality**: coverage, alerts, bug ratio, PR size, review coverage
 - **Sprint**: Jira when connected, otherwise GitHub milestones
 - **Health**: pipeline pass rate, URL probes, incidents
-- **CI/CD**: stage-by-stage pipeline telemetry
-- **Roadmap**: milestones, board, Gantt, local items, linked to Projects
-- **Ask Overwatch**: token-lean chat over cached summaries
+- **CI/CD control plane** (`/ci`):
+  - Overview: DORA, stage bottlenecks, capability matrix, pass-rate and duration traces, run history
+  - Templates: reusable workflow library, matrix/cache builder, copy/download, and on-click pull-request creation
+  - Runners: fleet status and ephemeral runner snippets
+  - Rollouts: canary/blue-green policies, verification thresholds, Argo Rollouts manifests, rollback dispatch
+  - GitOps: Argo CD / Flux target registry and drift sync log
+  - Gates: staging/production windows, approver checks, promotion request and approve/reject
+  - Security: OIDC workload-identity generators, shift-left scan tracking, SBOM/SLSA notes
+  - Assist: on-click YAML draft and failure troubleshooting
+  - Flaky-test quarantine and interactive debugging (`act` replay, ephemeral debug workflow)
+- **Roadmap**: one Roadmap nav link, per-project roadmaps, board, and Gantt
+- **Ask Overwatch**: token-lean chat over cached summaries. Chat runs only when you send a message.
 
 Guides: [User guide](docs/USER_GUIDE.md), [Admin guide](docs/ADMIN_GUIDE.md), [Metrics](docs/METRICS.md).
 
@@ -69,7 +100,15 @@ powershell -File .\overwatch-setup.ps1
 
 The setup script creates `.env` with a CSPRNG encryption key, sets mode `600`, and never overwrites an existing key.
 
-## Run on a cloud VM
+Local setup publishes port 3000 on the machine. Use this mode for a laptop or a private host.
+
+## Deployment modes
+
+| Mode | Command | Access |
+| --- | --- | --- |
+| Local | `./overwatch-setup.sh` | `http://localhost:3000` |
+| SSH tunnel | `./overwatch-setup.sh --tunnel` | `ssh -L 3000:127.0.0.1:3000 <user>@<vm>` then `http://localhost:3000` |
+| Public HTTPS | `./overwatch-setup.sh --public` | Caddy on ports 80/443; port 3000 stays unpublished |
 
 Public HTTPS is opt-in. On the VM, from the repo root:
 
@@ -99,11 +138,13 @@ To switch back to tunnel-only access:
 gcloud compute firewall-rules delete overwatch-https
 ```
 
-Then reach the app with `ssh -L 3000:127.0.0.1:3000 <user>@<vm>` and open `http://localhost:3000`.
+## VM update
 
 ```bash
-openssl rand -base64 48
+cd ~/overwatch && git pull && ./overwatch-setup.sh --public
 ```
+
+Use `--tunnel` or no flag if that is the mode already running. The setup script does not overwrite an existing encryption key.
 
 ## Troubleshooting
 
@@ -118,13 +159,20 @@ openssl rand -base64 48
   - Fedora/RHEL: `sudo dnf install -y docker-compose-plugin`
   - Arch: `sudo pacman -S docker-compose`
   - macOS/Windows: install Docker Desktop
-- **ENOSPC / no space left on device** during `npm ci` or `docker compose up --build`: free about 4 GB on Docker's data root, then prune unused images: `docker system prune -af` and `docker builder prune -af`.
+- **ENOSPC / no space left on device** during `npm ci` or `docker compose up --build`: free about 4 GB on Docker's data root, then prune unused images with `docker system prune -af` and `docker builder prune -af`. Do not pass `--volumes`; that deletes the Overwatch data volume.
 - **Private-repo clone fails**: run `gh auth login`, or clone with a token: `git clone https://<token>@github.com/wizhardhacker1/overwatch.git`.
 - **Docker permission denied**: `sudo usermod -aG docker "$USER"`, then log out and back in, or run `sudo ./overwatch-setup.sh`.
 
 ## Security model
 
-Username/password auth, Argon2id for new passwords and bcrypt verification for existing hashes, server-side sessions, CSRF on mutations, per-user encrypted credentials, SSRF allowlists for Jira/Bitbucket and probe URLs, and signed bot webhooks. See the admin guide for key handling.
+- Username/password auth. New passwords use Argon2id; existing bcrypt hashes still verify.
+- Server-side sessions and CSRF checks on mutations.
+- Per-user GitHub, Bitbucket, Jira, and LLM secrets encrypted with AES-256-GCM.
+- SSRF allowlists for Jira, Bitbucket, and probe URLs. Signed bot webhooks.
+- Production image: Chainguard/Wolfi Node runtime, non-root UID 65532.
+- CI runs `npm audit`, osv-scanner, Semgrep, and Trivy with a zero-finding gate, then emits a CycloneDX SBOM and SLSA provenance attestation.
+
+See the admin guide for key handling.
 
 ## Tests
 

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { sessionCookieOptions } from "../lib/auth";
 import { assertSameOrigin } from "../lib/csrf";
+import { normalizeHost } from "../lib/public-https";
 import { applySecurityHeaders, HSTS_HEADER } from "../lib/headers";
 import { NextResponse } from "next/server";
 import { proxy } from "../proxy";
@@ -89,6 +90,24 @@ describe("public https security", () => {
     );
     expect(blocked.status).toBe(421);
   });
+
+  it("accepts the public host when HTTPS is published on a non-default port", async () => {
+    enablePublic();
+    process.env.OVERWATCH_DOMAIN = "localhost";
+    expect(normalizeHost("localhost:18443")).toBe("localhost");
+    expect(normalizeHost("localhost:443")).toBe("localhost");
+    const allowed = await proxy(
+      new NextRequest("https://localhost:18443/login", {
+        headers: {
+          host: "localhost:18443",
+          "x-forwarded-host": "localhost:18443",
+          "x-forwarded-proto": "https",
+          "x-overwatch-proxy": "caddy",
+        },
+      }),
+    );
+    expect(allowed.status).not.toBe(421);
+  });
 });
 
 describe("public https setup", () => {
@@ -134,6 +153,8 @@ describe("public https setup", () => {
   it("keeps public-mode port 3000 unpublished and gives the app an egress network", () => {
     const compose = fs.readFileSync(path.join(process.cwd(), "docker-compose.public.yml"), "utf8");
     expect(compose).toContain("ports: !override []");
+    expect(compose).toContain("${CADDY_HTTP_PORT:-80}:8080");
+    expect(compose).toContain("${CADDY_HTTPS_PORT:-443}:8443");
     expect(compose).toMatch(/backend:\n\s+internal: true/);
     expect(compose).toMatch(/overwatch:[\s\S]*networks:\n\s+- backend\n\s+- egress/);
     expect(compose).toMatch(/caddy:[\s\S]*networks:\n\s+- frontend\n\s+- backend/);

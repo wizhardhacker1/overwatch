@@ -12,7 +12,7 @@
 - CI/CD is a GitHub Actions control plane with templates, runners, rollouts, GitOps targets, promotion gates, OIDC generators, flaky-test quarantine, and DORA bottlenecks.
 - Repo health counts only open pull requests, explains needs-attention reasons, and can refresh live GitHub data on demand.
 - Full-width mission header with a larger Overwatch emblem, and SpaceX flight-console telemetry traces on Overview and CI/CD.
-- Public HTTPS host ports can be overridden with `CADDY_HTTP_PORT` and `CADDY_HTTPS_PORT`. CI binds 18080/18443 so the runner does not collide with host port 443.
+- Public HTTPS host ports can be overridden with `CADDY_HTTP_PORT` and `CADDY_HTTPS_PORT`. CI binds 18080/18443 so the runner does not collide with host port 443. Host checks strip the request port so a non-default HTTPS port still matches `OVERWATCH_DOMAIN`.
 
 ## v1.0.0 — 2026-12-24
 

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { sessionCookieOptions } from "../lib/auth";
 import { assertSameOrigin } from "../lib/csrf";
+import { normalizeHost } from "../lib/public-https";
 import { applySecurityHeaders, HSTS_HEADER } from "../lib/headers";
 import { NextResponse } from "next/server";
 import { proxy } from "../proxy";
@@ -88,6 +89,24 @@ describe("public https security", () => {
       }),
     );
     expect(blocked.status).toBe(421);
+  });
+
+  it("accepts the public host when HTTPS is published on a non-default port", async () => {
+    enablePublic();
+    process.env.OVERWATCH_DOMAIN = "localhost";
+    expect(normalizeHost("localhost:18443")).toBe("localhost");
+    expect(normalizeHost("localhost:443")).toBe("localhost");
+    const allowed = await proxy(
+      new NextRequest("https://localhost:18443/login", {
+        headers: {
+          host: "localhost:18443",
+          "x-forwarded-host": "localhost:18443",
+          "x-forwarded-proto": "https",
+          "x-overwatch-proxy": "caddy",
+        },
+      }),
+    );
+    expect(allowed.status).not.toBe(421);
   });
 });
 

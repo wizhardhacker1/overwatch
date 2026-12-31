@@ -4,6 +4,7 @@ export type SessionUser = {
   id: string;
   username: string;
   role: "admin" | "user";
+  mustChangePassword?: boolean;
 };
 
 const storage = new AsyncLocalStorage<SessionUser>();

@@ -176,6 +176,8 @@ MFA is optional per user and off by default. Existing accounts keep signing in w
 
 An admin can reset another user's MFA on **Users**. That action is audit-logged. **Settings → Require MFA** can force enrollment for every user; the default is off.
 
+On **Users**, an admin can also reset a password (temporary password shown once; the user must change it at next login) or delete a user after typing that username. Admins cannot delete themselves or the last admin.
+
 If the owner is locked out, reset MFA from the host without rebuilding the image after the updated `scripts/` directory is present:
 
 ```bash
@@ -188,6 +190,28 @@ Or:
 ./overwatch-setup.sh --reset-mfa
 ./overwatch-setup.sh --reset-mfa=alice
 ```
+
+## Coverage
+
+The Code Quality card shows `not_configured` until a coverage report is uploaded.
+
+1. Sign in, open **Agents** or the wizard, and register a bot. Copy the bot ID from the card and save the webhook secret when it is shown.
+2. In the GitHub repo, set secrets `OVERWATCH_URL`, `OVERWATCH_USER`, `OVERWATCH_BOT_ID`, and `OVERWATCH_BOT_SECRET`.
+3. On push to `main`, CI runs `scripts/upload-coverage.mjs`. Missing secrets skip the upload and do not fail the job.
+
+Other repos can upload a percent the same way:
+
+```bash
+# pytest-cov
+coverage json -o coverage.json
+python - <<'PY'
+import json
+print(json.load(open("coverage.json"))["totals"]["percent_covered"])
+PY
+node scripts/upload-coverage.mjs --percent 81.5 --repo owner/name
+```
+
+`scripts/upload-coverage.mjs` uses Node built-ins only. It reads Vitest/Istanbul `coverage-summary.json` `total.lines.pct`, or an explicit `--percent`.
 
 ## Security model
 

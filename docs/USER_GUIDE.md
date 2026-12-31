@@ -82,7 +82,17 @@ What to do: if pickup or review hours dominate, add reviewers. If change-fail ra
 
 How to read: coverage `not_configured` means no report was uploaded. Bug ratio rising means more open defects relative to open PRs.
 
-What to do: upload coverage to `/api/coverage`, triage high/critical alerts, and split oversized PRs.
+What to do: register a bot on **Agents**, set `OVERWATCH_URL`, `OVERWATCH_USER`, `OVERWATCH_BOT_ID`, and `OVERWATCH_BOT_SECRET`, then upload with `scripts/upload-coverage.mjs`. Triage high/critical alerts, and split oversized PRs.
+
+## Coverage
+
+1. Open **Agents** or the wizard and create a bot. Copy the bot ID. Save the secret when it is shown once.
+2. Add the four repository secrets listed above. `OVERWATCH_URL` is the Overwatch origin, for example `https://overwatch.example.com`. `OVERWATCH_USER` is the signed-in username that owns the bot.
+3. CI on `main` uploads `coverage/coverage-summary.json`. Other projects can pass `--percent` after `pytest-cov` or any tool that prints a 0–100 line rate.
+
+```bash
+node scripts/upload-coverage.mjs --percent 81.5 --repo owner/name
+```
 
 ### Sprint
 

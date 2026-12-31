@@ -35,11 +35,21 @@ export async function POST(request: Request) {
   if (!row || row.disabled) {
     return Response.json({ error: "invalid_code" }, { status: 401 });
   }
-  const user = { id: row.id, username: row.username, role: row.role };
+  const user = {
+    id: row.id,
+    username: row.username,
+    role: row.role,
+    mustChangePassword: Boolean(row.must_change_password),
+  };
   deleteMfaPending(pendingToken);
   const token = runWithUser(user, () => issueSession(user, readCookie(request, SESSION_COOKIE)));
   const wizardCompleted = runWithUser(user, () => wizardState().completed);
-  const response = Response.json({ ok: true, role: user.role, wizardCompleted });
+  const response = Response.json({
+    ok: true,
+    role: user.role,
+    wizardCompleted,
+    mustChangePassword: Boolean(user.mustChangePassword),
+  });
   response.headers.append("set-cookie", cookieHeader(token));
   response.headers.append("set-cookie", pendingMfaCookieHeader("", 0));
   return response;

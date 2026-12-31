@@ -23,7 +23,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --coverage --coverage.reporter=json-summary
+      - name: upload coverage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          OVERWATCH_URL: ${{ secrets.OVERWATCH_URL }}
+          OVERWATCH_USER: ${{ secrets.OVERWATCH_USER }}
+          OVERWATCH_BOT_ID: ${{ secrets.OVERWATCH_BOT_ID }}
+          OVERWATCH_BOT_SECRET: ${{ secrets.OVERWATCH_BOT_SECRET }}
+        run: node scripts/upload-coverage.mjs coverage/coverage-summary.json --repo "${GITHUB_REPOSITORY}"
       - run: npm audit --audit-level=low
       - name: osv-scanner
         run: |
@@ -99,4 +107,6 @@ jobs:
             sleep 2
           done
           curl -kfsS https://localhost:18443/login >/dev/null
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium-browser)"
+          OW_BASE=https://localhost:18443 OVERWATCH_ADMIN_USER=admin OVERWATCH_ADMIN_PASSWORD=ci-admin-password-12 CHROME_PATH="$CHROME_PATH" npm run test:ui
           docker compose -p overwatch-ci -f docker-compose.yml -f docker-compose.public.yml down -v

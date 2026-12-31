@@ -24,10 +24,21 @@ export type WebhookBody = {
   title?: string;
   detail?: string;
   repo?: string;
+  coverage?: number;
   status?: string;
   task?: string;
   usage?: { tokens?: number; requests?: number; costUsd?: number };
   name?: string;
+};
+
+export type SignedBotContext = {
+  user: { id: string; username: string; role: "admin" | "user" };
+  botId: string;
+  body: WebhookBody;
+  rawBody: string;
+  replayId: string;
+  pending: boolean;
+  enrolled: boolean;
 };
 
 export function signPayload(secret: string, timestamp: string, rawBody: string): string {
@@ -46,16 +57,25 @@ function header(request: Request, name: string): string {
   return request.headers.get(name) ?? "";
 }
 
-export async function handleWebhook(request: Request): Promise<Response> {
+export async function authenticateSignedBot(
+  request: Request,
+  options: { approvedOnly?: boolean } = {},
+): Promise<SignedBotContext | Response> {
   const username = (request.headers.get("x-ow-user") ?? "").toLowerCase();
   const user = username ? getUserByUsername(username) : undefined;
   if (!user || user.disabled) {
     return Response.json({ error: "unknown_user" }, { status: 401 });
   }
-  return runWithUser({ id: user.id, username: user.username, role: user.role }, () => handleWebhookForUser(request));
+  return runWithUser({ id: user.id, username: user.username, role: user.role }, () =>
+    authenticateSignedBotForUser(request, { id: user.id, username: user.username, role: user.role }, options),
+  );
 }
 
-async function handleWebhookForUser(request: Request): Promise<Response> {
+async function authenticateSignedBotForUser(
+  request: Request,
+  user: { id: string; username: string; role: "admin" | "user" },
+  options: { approvedOnly?: boolean },
+): Promise<SignedBotContext | Response> {
   seedBotsIfEmpty();
   const rawBody = await request.text();
   if (rawBody.length > 32_000) {
@@ -101,16 +121,14 @@ async function handleWebhookForUser(request: Request): Promise<Response> {
     }
     if (existing.secret_enc) secret = decryptSecret(existing.secret_enc);
     if (!secret) secret = shared ?? null;
-  } else if (enroll && verifySignature(enroll, timestamp, rawBody, signature)) {
-    const created = createBotWithSecret({
+  } else if (!options.approvedOnly && enroll && verifySignature(enroll, timestamp, rawBody, signature)) {
+    createBotWithSecret({
       id: botId,
       name: sanitizeText(body.name, 60) || botId,
       status: "pending",
     });
-    secret = created.secret;
-    enrolled = true;
-    // Enrollment is signed with the enrollment secret, not the new bot secret.
     secret = enroll;
+    enrolled = true;
   } else {
     return Response.json({ error: "unknown_bot" }, { status: 401 });
   }
@@ -121,6 +139,28 @@ async function handleWebhookForUser(request: Request): Promise<Response> {
 
   const bot = findBotById(botId);
   const pending = bot?.status === "pending";
+  if (options.approvedOnly && (pending || bot?.status !== "approved")) {
+    return Response.json({ error: "bot_not_approved" }, { status: 403 });
+  }
+  return { user, botId, body, rawBody, replayId, pending, enrolled };
+}
+
+export async function handleWebhook(request: Request): Promise<Response> {
+  const auth = await authenticateSignedBot(request);
+  if (auth instanceof Response) return auth;
+  return runWithUser(auth.user, () => handleWebhookForUser(auth));
+}
+
+async function handleWebhookForUser(auth: SignedBotContext): Promise<Response> {
+  const { botId, body, replayId, pending, enrolled } = auth;
+  const bot = findBotById(botId);
+  if (body.type === "coverage") {
+    if (pending || bot?.status !== "approved") {
+      return Response.json({ error: "bot_not_approved" }, { status: 403 });
+    }
+    const { recordCoverageUpload } = await import("./coverage");
+    return recordCoverageUpload(body.repo, body.coverage);
+  }
   if (pending) {
     const recent = countRecentBotEvents(botId, new Date(Date.now() - 60_000).toISOString());
     if (recent >= PENDING_RATE_LIMIT) {

@@ -20,6 +20,7 @@ export default function LoginPage() {
   const [enroll, setEnroll] = useState<EnrollState | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [wizardCompleted, setWizardCompleted] = useState(true);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   useEffect(() => {
     fetch("/api/branding")
@@ -28,8 +29,13 @@ export default function LoginPage() {
       .catch(() => undefined);
   }, []);
 
-  function finish(nextWizardCompleted: boolean) {
-    router.push(nextWizardCompleted ? "/" : "/wizard");
+  function finish(next: { wizardCompleted?: boolean; mustChangePassword?: boolean }) {
+    if (next.mustChangePassword) {
+      router.push("/change-password");
+      router.refresh();
+      return;
+    }
+    router.push(next.wizardCompleted ? "/" : "/wizard");
     router.refresh();
   }
 
@@ -72,7 +78,7 @@ export default function LoginPage() {
         await startForcedEnroll();
         return;
       }
-      finish(Boolean(next.wizardCompleted));
+      finish(next);
       return;
     }
     if (step === "mfa") {
@@ -87,7 +93,7 @@ export default function LoginPage() {
         return;
       }
       const next = await response.json().catch(() => ({}));
-      finish(Boolean(next.wizardCompleted));
+      finish(next);
       return;
     }
     if (step === "enroll") {
@@ -104,6 +110,7 @@ export default function LoginPage() {
       }
       setRecoveryCodes(next.recoveryCodes ?? []);
       setWizardCompleted(Boolean(next.wizardCompleted));
+      setMustChangePassword(Boolean(next.mustChangePassword));
       setStep("recovery");
     }
   }
@@ -159,7 +166,7 @@ export default function LoginPage() {
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            <button type="button" onClick={() => finish(wizardCompleted)}>
+            <button type="button" onClick={() => finish({ wizardCompleted, mustChangePassword })}>
               Continue
             </button>
           </>

@@ -1,4 +1,5 @@
 import { withSessionUser } from "@/lib/auth";
+import { parseCoveragePercent, saveCoverageUpload } from "@/lib/coverage";
 import { guardMutation, guardRead } from "@/lib/guard";
 import { requireUserId } from "@/lib/request-context";
 import { sanitizeText } from "@/lib/safe";
@@ -19,16 +20,11 @@ export async function POST(request: Request) {
   return withSessionUser(gate, async () => {
     const body = (await request.json().catch(() => null)) as { repo?: string; coverage?: number } | null;
     const repo = sanitizeText(body?.repo, 100);
-    const coverage = Number(body?.coverage);
-    if (!repo || !Number.isFinite(coverage) || coverage < 0 || coverage > 100) {
+    const coverage = parseCoveragePercent(body?.coverage);
+    if (!repo || coverage == null) {
       return Response.json({ error: "invalid_coverage" }, { status: 400 });
     }
-    getDb()
-      .prepare(
-        `INSERT INTO coverage_uploads(user_id, repo, coverage, uploaded_at) VALUES(?, ?, ?, ?)
-         ON CONFLICT(user_id, repo) DO UPDATE SET coverage = excluded.coverage, uploaded_at = excluded.uploaded_at`,
-      )
-      .run(requireUserId(), repo, coverage, new Date().toISOString());
+    saveCoverageUpload(repo, coverage);
     return Response.json({ ok: true });
   });
 }

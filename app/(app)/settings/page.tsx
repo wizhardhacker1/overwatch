@@ -15,7 +15,7 @@ export default function SettingsPage() {
     load().catch(() => setMessage("Unable to load settings."));
   }, []);
 
-  async function save(body: Record<string, string>) {
+  async function save(body: Record<string, string | boolean>) {
     const response = await fetch("/api/settings", {
       method: "POST",
       credentials: "same-origin",
@@ -90,6 +90,20 @@ export default function SettingsPage() {
           />
         </label>
       </section>
+      {data.role === "admin" ? (
+        <section className="panel">
+          <h3>Require MFA</h3>
+          <p className="muted">When on, every user must enroll an authenticator app before a session is issued. Default is off.</p>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={Boolean(data.requireMfa)}
+              onChange={(event) => save({ requireMfa: event.target.checked })}
+            />
+            Require authenticator MFA for all users
+          </label>
+        </section>
+      ) : null}
       <section className="panel">
         <h3>Token usage</h3>
         <p>

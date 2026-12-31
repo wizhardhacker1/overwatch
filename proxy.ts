@@ -9,6 +9,8 @@ const PUBLIC_EXACT = new Set([
   "/setup",
   "/api/health",
   "/api/auth/login",
+  "/api/auth/mfa",
+  "/api/mfa",
   "/api/setup",
   "/api/webhooks/agent",
 ]);

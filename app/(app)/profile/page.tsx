@@ -8,6 +8,10 @@ export default function ProfilePage() {
   const [llmKey, setLlmKey] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [enroll, setEnroll] = useState<{ secret: string; qrSvg: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
 
   async function load() {
     const response = await fetch("/api/profile", { credentials: "same-origin" });
@@ -30,7 +34,23 @@ export default function ProfilePage() {
     if (response.ok) await load();
   }
 
+  async function mfaAction(body: Record<string, string>) {
+    const response = await fetch("/api/mfa", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = await response.json();
+    if (!response.ok) {
+      setMessage(json.error ?? "MFA update failed");
+      return null;
+    }
+    return json;
+  }
+
   if (!data) return <p className="muted">Loading profile…</p>;
+  const mfa = data.mfa ?? { enabled: false, required: false, recoveryRemaining: 0 };
   return (
     <>
       <h2>Profile</h2>
@@ -60,6 +80,105 @@ export default function ProfilePage() {
         <button className="primary" type="button" style={{ marginTop: 8 }} onClick={() => save({ newPassword })}>
           Change password
         </button>
+      </section>
+      <section className="panel">
+        <h3>Authenticator MFA</h3>
+        <p className="muted">
+          {mfa.enabled ? `Enabled · ${mfa.recoveryRemaining} recovery codes left` : "Off"}
+          {mfa.required ? " · required for every account" : ""}
+        </p>
+        {!mfa.enabled && !enroll ? (
+          <button
+            className="primary"
+            type="button"
+            onClick={async () => {
+              const json = await mfaAction({ action: "enroll" });
+              if (json) {
+                setEnroll({ secret: json.secret, qrSvg: json.qrSvg });
+                setRecoveryCodes([]);
+                setMessage("Scan the QR code, then enter a 6-digit code to confirm.");
+              }
+            }}
+          >
+            Enable authenticator
+          </button>
+        ) : null}
+        {enroll ? (
+          <>
+            <p className="muted">Works with Google Authenticator, Microsoft Authenticator, Authy, and 1Password.</p>
+            <img className="mfa-qr" alt="Authenticator QR code" src={`data:image/svg+xml;utf8,${encodeURIComponent(enroll.qrSvg)}`} />
+            <p className="secret">{enroll.secret}</p>
+            <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="6-digit code" autoComplete="one-time-code" />
+            <button
+              className="primary"
+              type="button"
+              style={{ marginTop: 8 }}
+              onClick={async () => {
+                const json = await mfaAction({ action: "confirm", code });
+                if (json) {
+                  setEnroll(null);
+                  setCode("");
+                  setRecoveryCodes(json.recoveryCodes ?? []);
+                  setMessage("MFA enabled. Save the recovery codes now.");
+                  await load();
+                }
+              }}
+            >
+              Confirm and enable
+            </button>
+          </>
+        ) : null}
+        {recoveryCodes.length ? (
+          <>
+            <p className="muted">Recovery codes are shown once. Store them offline.</p>
+            <ul className="secret">
+              {recoveryCodes.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {mfa.enabled ? (
+          <>
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Current password" />
+            <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Authenticator or recovery code" />
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button
+                className="ghost"
+                type="button"
+                onClick={async () => {
+                  const json = await mfaAction({ action: "regenerate", password, code });
+                  if (json) {
+                    setRecoveryCodes(json.recoveryCodes ?? []);
+                    setPassword("");
+                    setCode("");
+                    setMessage("New recovery codes generated.");
+                    await load();
+                  }
+                }}
+              >
+                Regenerate recovery codes
+              </button>
+              <button
+                className="ghost"
+                type="button"
+                disabled={mfa.required}
+                onClick={async () => {
+                  const json = await mfaAction({ action: "disable", password, code });
+                  if (json) {
+                    setPassword("");
+                    setCode("");
+                    setRecoveryCodes([]);
+                    setMessage("MFA disabled.");
+                    await load();
+                  }
+                }}
+              >
+                Disable MFA
+              </button>
+            </div>
+          </>
+        ) : null}
       </section>
     </>
   );

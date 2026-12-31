@@ -13,6 +13,7 @@ import {
 } from "./users";
 
 export const SESSION_COOKIE = "ow_session";
+export { MFA_PENDING_COOKIE } from "./mfa";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 export function sessionCookieOptions() {
@@ -33,6 +34,10 @@ export function readCookie(request: Request, name: string): string | undefined {
 
 export function cookieHeader(token: string, maxAge = sessionCookieOptions().maxAge): string {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${maxAge}${sessionCookieOptions().secure ? "; Secure" : ""}`;
+}
+
+export function pendingMfaCookieHeader(token: string, maxAge = 300): string {
+  return `ow_mfa=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${maxAge}${sessionCookieOptions().secure ? "; Secure" : ""}`;
 }
 
 export async function readSessionFromRequest(request: Request): Promise<SessionUser | null> {

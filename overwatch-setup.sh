@@ -9,6 +9,8 @@ COMPOSE_CMD=()
 DOCKER_ROOT=""
 PASSWORD_ENTERED=0
 RESET_ADMIN=0
+RESET_MFA=0
+RESET_MFA_USER=""
 ENV_EXISTED=0
 PUBLIC_FLAG=0
 TUNNEL_FLAG=0
@@ -95,6 +97,8 @@ die() {
 for arg in "$@"; do
   case "$arg" in
     --reset-admin) RESET_ADMIN=1 ;;
+    --reset-mfa) RESET_MFA=1 ;;
+    --reset-mfa=*) RESET_MFA=1; RESET_MFA_USER="${arg#--reset-mfa=}" ;;
     --public) PUBLIC_FLAG=1 ;;
     --tunnel) TUNNEL_FLAG=1 ;;
     --domain=*) DOMAIN_FLAG="${arg#--domain=}" ;;
@@ -566,6 +570,21 @@ if [[ "${PASSWORD_ENTERED:-}" == "1" || "$RESET_ADMIN" == "1" ]]; then
     die "Overwatch did not become healthy, so the admin password was not reset."
   fi
   compose exec -T overwatch /usr/bin/node scripts/reset-admin.mjs
+fi
+if [[ "$RESET_MFA" == "1" ]]; then
+  ready=0
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if compose exec -T overwatch /usr/bin/node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+      ready=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "$ready" != "1" ]]; then
+    die "Overwatch did not become healthy, so MFA was not reset."
+  fi
+  mfa_user="${RESET_MFA_USER:-$(env_get OVERWATCH_ADMIN_USER)}"
+  compose exec -T overwatch /usr/bin/node scripts/reset-mfa.mjs "$mfa_user"
 fi
 admin_user="$(env_get OVERWATCH_ADMIN_USER)"
 if [[ "$(env_get OVERWATCH_PUBLIC)" == "1" ]]; then

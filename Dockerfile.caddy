@@ -10,6 +10,13 @@ RUN go get golang.org/x/net@v0.64.0 \
   && go get go.opentelemetry.io/otel/sdk@v1.48.0 \
   && go get go.opentelemetry.io/otel/sdk/log@v1.48.0 \
   && go get go.opentelemetry.io/otel/trace@v1.48.0 \
+  && go get go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc@v0.24.0 \
+  && go get go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp@v0.24.0 \
+  && go get go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc@v1.48.0 \
+  && go get go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp@v1.48.0 \
+  && go get go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.48.0 \
+  && go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.48.0 \
+  && go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.48.0 \
   && go get go.step.sm/crypto@v0.96.1 \
   && go get github.com/smallstep/certificates@v0.31.0 \
   && go get github.com/go-jose/go-jose/v4@v4.1.9 \

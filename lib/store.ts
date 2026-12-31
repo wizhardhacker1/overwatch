@@ -334,6 +334,9 @@ function migrate(database: DatabaseSync) {
   if (!columnExists(database, "users", "totp_last_step")) {
     database.exec("ALTER TABLE users ADD COLUMN totp_last_step INTEGER");
   }
+  if (!columnExists(database, "users", "must_change_password")) {
+    database.exec("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0");
+  }
   database.exec(`
     CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
       id TEXT PRIMARY KEY,
@@ -352,6 +355,14 @@ function migrate(database: DatabaseSync) {
       id TEXT PRIMARY KEY,
       actor_id TEXT,
       target_user_id TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS admin_audit (
+      id TEXT PRIMARY KEY,
+      actor_id TEXT,
+      target_user_id TEXT,
       action TEXT NOT NULL,
       detail TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
@@ -430,6 +441,7 @@ function migrate(database: DatabaseSync) {
   `);
   database.prepare("INSERT OR IGNORE INTO schema_migrations(id, applied_at) VALUES(?, ?)").run("001_multi_user", new Date().toISOString());
   database.prepare("INSERT OR IGNORE INTO schema_migrations(id, applied_at) VALUES(?, ?)").run("002_totp_mfa", new Date().toISOString());
+  database.prepare("INSERT OR IGNORE INTO schema_migrations(id, applied_at) VALUES(?, ?)").run("003_admin_users", new Date().toISOString());
 }
 
 export function resetStoreForTests(filePath?: string) {

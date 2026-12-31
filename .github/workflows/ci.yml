@@ -99,4 +99,6 @@ jobs:
             sleep 2
           done
           curl -kfsS https://localhost:18443/login >/dev/null
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium-browser)"
+          OW_BASE=https://localhost:18443 OVERWATCH_ADMIN_USER=admin OVERWATCH_ADMIN_PASSWORD=ci-admin-password-12 CHROME_PATH="$CHROME_PATH" npm run test:ui
           docker compose -p overwatch-ci -f docker-compose.yml -f docker-compose.public.yml down -v

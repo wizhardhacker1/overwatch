@@ -74,7 +74,12 @@ export async function authenticateUser(username: string, password: string, ip: s
   }
   clearLoginFailures(key);
   clearLoginFailures(ip);
-  return { id: user.id, username: user.username, role: user.role };
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    mustChangePassword: Boolean(user.must_change_password),
+  };
 }
 
 export function issueSession(user: SessionUser, previousToken?: string): string {

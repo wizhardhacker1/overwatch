@@ -24,7 +24,11 @@ import { getUserById } from "@/lib/users";
 import { wizardState } from "@/lib/wizard";
 
 async function resolveActor(request: Request): Promise<
-  | { user: { id: string; username: string; role: "admin" | "user" }; pendingToken?: string; enrollPending: boolean }
+  | {
+      user: { id: string; username: string; role: "admin" | "user"; mustChangePassword?: boolean };
+      pendingToken?: string;
+      enrollPending: boolean;
+    }
   | Response
 > {
   const session = await readSessionFromRequest(request);
@@ -39,7 +43,7 @@ async function resolveActor(request: Request): Promise<
     return Response.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
   }
   return {
-    user: { id: row.id, username: row.username, role: row.role },
+    user: { id: row.id, username: row.username, role: row.role, mustChangePassword: Boolean(row.must_change_password) },
     pendingToken,
     enrollPending: true,
   };
@@ -75,7 +79,13 @@ export async function POST(request: Request) {
         deleteMfaPending(actor.pendingToken);
         const token = runWithUser(actor.user, () => issueSession(actor.user, readCookie(request, SESSION_COOKIE)));
         const wizardCompleted = runWithUser(actor.user, () => wizardState().completed);
-        const response = Response.json({ ok: true, recoveryCodes, wizardCompleted, role: actor.user.role });
+        const response = Response.json({
+          ok: true,
+          recoveryCodes,
+          wizardCompleted,
+          role: actor.user.role,
+          mustChangePassword: Boolean(actor.user.mustChangePassword),
+        });
         response.headers.append("set-cookie", cookieHeader(token));
         response.headers.append("set-cookie", pendingMfaCookieHeader("", 0));
         return response;

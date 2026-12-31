@@ -1,8 +1,8 @@
 import { cookieHeader, readCookie, revokeSession, SESSION_COOKIE } from "@/lib/auth";
-import { guardMutation } from "@/lib/guard";
+import { guardPasswordChange } from "@/lib/guard";
 
 export async function POST(request: Request) {
-  const gate = await guardMutation(request);
+  const gate = await guardPasswordChange(request);
   if (gate instanceof Response) return gate;
   revokeSession(readCookie(request, SESSION_COOKIE));
   const response = Response.json({ ok: true });

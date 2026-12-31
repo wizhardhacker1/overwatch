@@ -176,6 +176,8 @@ MFA is optional per user and off by default. Existing accounts keep signing in w
 
 An admin can reset another user's MFA on **Users**. That action is audit-logged. **Settings → Require MFA** can force enrollment for every user; the default is off.
 
+On **Users**, an admin can also reset a password (temporary password shown once; the user must change it at next login) or delete a user after typing that username. Admins cannot delete themselves or the last admin.
+
 If the owner is locked out, reset MFA from the host without rebuilding the image after the updated `scripts/` directory is present:
 
 ```bash

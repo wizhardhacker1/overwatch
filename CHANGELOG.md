@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Optional authenticator-app MFA (TOTP) with recovery codes, two-step login, admin reset, and a CLI lockout fallback.
+- Profile MFA confirm uses a form submit so mouse click and Enter both work, with errors shown next to the MFA controls.
+- Admin Users page can delete a user or reset a password; new and reset accounts must change the temporary password after login.
 - Opt-in public HTTPS with Caddy, Let's Encrypt, optional IP allowlist, and proxy-aware CSRF, Secure cookies, and HSTS.
 - Side nav keeps a single Roadmap link. Per-app roadmaps stay on the global Roadmap page, project Roadmap tabs, and a compact app switcher.
 - Public HTTPS keeps the app off published port 3000 and restores outbound DNS and internet access for GitHub and provider checks.

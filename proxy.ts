@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "./lib/auth";
 import { applySecurityHeaders } from "./lib/headers";
 import { publicDomain, publicHttpsEnabled, publicRequestHost } from "./lib/public-https";
+import { lookupSession } from "./lib/users";
 
 const PUBLIC_EXACT = new Set([
   "/login",
@@ -45,6 +46,25 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === "/login" && sessionCookie) {
     return applySecurityHeaders(NextResponse.redirect(new URL("/", request.url)), request);
+  }
+
+  if (sessionCookie) {
+    const session = lookupSession(sessionCookie);
+    if (session?.mustChangePassword) {
+      const allowed =
+        pathname === "/change-password" ||
+        pathname === "/api/auth/password" ||
+        pathname === "/api/auth/logout" ||
+        pathname === "/api/branding";
+      if (!allowed) {
+        if (pathname.startsWith("/api/")) {
+          return applySecurityHeaders(NextResponse.json({ error: "password_change_required" }, { status: 403 }), request);
+        }
+        const url = request.nextUrl.clone();
+        url.pathname = "/change-password";
+        return applySecurityHeaders(NextResponse.redirect(url), request);
+      }
+    }
   }
 
   return applySecurityHeaders(NextResponse.next(), request);

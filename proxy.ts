@@ -14,6 +14,7 @@ const PUBLIC_EXACT = new Set([
   "/api/mfa",
   "/api/setup",
   "/api/webhooks/agent",
+  "/api/coverage/ingest",
 ]);
 
 export async function proxy(request: NextRequest) {

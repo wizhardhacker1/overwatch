@@ -79,6 +79,23 @@ export default function AgentsPage() {
               {bot.name}
             </div>
             <div className="muted">{bot.role || "Registered bot"}</div>
+            <div className="dim" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              Bot ID: <span className="mono">{bot.id}</span>
+              <button
+                className="ghost"
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(bot.id);
+                    setError("");
+                  } catch {
+                    setError("Could not copy bot ID.");
+                  }
+                }}
+              >
+                Copy bot ID
+              </button>
+            </div>
             <div className="dim">Status: {bot.status}</div>
             <div className="dim">Last seen: {bot.live?.last_seen ?? "never"}</div>
             <div className="dim">Task: {bot.live?.current_task ?? "none"}</div>

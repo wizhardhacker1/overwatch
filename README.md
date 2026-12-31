@@ -191,6 +191,28 @@ Or:
 ./overwatch-setup.sh --reset-mfa=alice
 ```
 
+## Coverage
+
+The Code Quality card shows `not_configured` until a coverage report is uploaded.
+
+1. Sign in, open **Agents** or the wizard, and register a bot. Copy the bot ID from the card and save the webhook secret when it is shown.
+2. In the GitHub repo, set secrets `OVERWATCH_URL`, `OVERWATCH_USER`, `OVERWATCH_BOT_ID`, and `OVERWATCH_BOT_SECRET`.
+3. On push to `main`, CI runs `scripts/upload-coverage.mjs`. Missing secrets skip the upload and do not fail the job.
+
+Other repos can upload a percent the same way:
+
+```bash
+# pytest-cov
+coverage json -o coverage.json
+python - <<'PY'
+import json
+print(json.load(open("coverage.json"))["totals"]["percent_covered"])
+PY
+node scripts/upload-coverage.mjs --percent 81.5 --repo owner/name
+```
+
+`scripts/upload-coverage.mjs` uses Node built-ins only. It reads Vitest/Istanbul `coverage-summary.json` `total.lines.pct`, or an explicit `--percent`.
+
 ## Security model
 
 - Username/password auth. New passwords use Argon2id; existing bcrypt hashes still verify. Optional TOTP MFA (RFC 6238) with encrypted secrets, hashed recovery codes, replay protection, and the existing login lockout.

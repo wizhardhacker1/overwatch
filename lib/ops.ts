@@ -9,6 +9,7 @@ import { card, pipelineHealthFromRuns, releaseReadiness } from "./command-metric
 import { doraFromInputs, prSizeBucket, reviewCoverage, sprintProgress } from "./metrics";
 import { sampleOps } from "./sample-ops";
 import { CREDENTIALS_UNREADABLE, getGithubTokenForUser, storedCredentialsUnreadable } from "./secrets";
+import { latestCoverage } from "./coverage";
 import { getDb } from "./store";
 import { requireUserId } from "./request-context";
 import { assertPublicProbeUrl } from "./ssrf";
@@ -16,17 +17,26 @@ import { assertPublicProbeUrl } from "./ssrf";
 export async function getOpsSnapshot(fetchImpl: typeof fetch = fetch) {
   const userId = currentUser()?.id ?? "anon";
   if (storedCredentialsUnreadable()) {
-    return { ...sampleOps(), source: "error" as const, error: CREDENTIALS_UNREADABLE, local: localHealth() };
+    return withUploadedCoverage({ ...sampleOps(), source: "error" as const, error: CREDENTIALS_UNREADABLE, local: localHealth() });
   }
   if (!getGithubTokenForUser() && !getBitbucketAuth() && !getJiraAuth()) {
-    return { ...sampleOps(), local: localHealth() };
+    return withUploadedCoverage({ ...sampleOps(), local: localHealth() });
   }
   try {
     return await cached(`ops:${userId}`, cacheTtlMs(), () => loadLiveOps(fetchImpl));
   } catch (error) {
     const reason = error instanceof Error ? error.message : "Live delivery fetch failed.";
-    return { ...sampleOps(), source: "error" as const, error: reason, local: localHealth() };
+    return withUploadedCoverage({ ...sampleOps(), source: "error" as const, error: reason, local: localHealth() });
   }
+}
+
+function withUploadedCoverage<T extends { quality: { coverage: number | null; coverageStatus: string } }>(snapshot: T): T {
+  const coverage = latestCoverage(requireUserId());
+  if (!coverage) return snapshot;
+  return {
+    ...snapshot,
+    quality: { ...snapshot.quality, coverage: coverage.coverage, coverageStatus: "uploaded" },
+  };
 }
 
 async function loadLiveOps(fetchImpl: typeof fetch) {
@@ -68,9 +78,7 @@ async function loadLiveOps(fetchImpl: typeof fetch) {
     if (sev in alerts) alerts[sev as keyof typeof alerts] += 1;
     else alerts.medium += 1;
   }
-  const coverage = getDb()
-    .prepare("SELECT coverage FROM coverage_uploads WHERE user_id = ? ORDER BY uploaded_at DESC LIMIT 1")
-    .get(requireUserId()) as { coverage: number } | undefined;
+  const coverage = latestCoverage(requireUserId());
 
   const milestone = roadmap.milestones[0];
   const sprint = jira ?? {

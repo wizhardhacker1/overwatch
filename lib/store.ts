@@ -322,6 +322,43 @@ function migrate(database: DatabaseSync) {
   if (!columnExists(database, "users", "daily_token_budget")) {
     database.exec("ALTER TABLE users ADD COLUMN daily_token_budget INTEGER");
   }
+  if (!columnExists(database, "users", "totp_secret_enc")) {
+    database.exec("ALTER TABLE users ADD COLUMN totp_secret_enc TEXT");
+  }
+  if (!columnExists(database, "users", "totp_pending_enc")) {
+    database.exec("ALTER TABLE users ADD COLUMN totp_pending_enc TEXT");
+  }
+  if (!columnExists(database, "users", "totp_enabled")) {
+    database.exec("ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!columnExists(database, "users", "totp_last_step")) {
+    database.exec("ALTER TABLE users ADD COLUMN totp_last_step INTEGER");
+  }
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      used_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS mfa_pending (
+      id_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS mfa_audit (
+      id TEXT PRIMARY KEY,
+      actor_id TEXT,
+      target_user_id TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_mfa_recovery_user ON mfa_recovery_codes(user_id);
+    CREATE INDEX IF NOT EXISTS idx_mfa_pending_user ON mfa_pending(user_id);
+  `);
   for (const column of [
     "bitbucket_token_enc",
     "bitbucket_token_last4",
@@ -392,6 +429,7 @@ function migrate(database: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_incidents_user ON incidents(user_id);
   `);
   database.prepare("INSERT OR IGNORE INTO schema_migrations(id, applied_at) VALUES(?, ?)").run("001_multi_user", new Date().toISOString());
+  database.prepare("INSERT OR IGNORE INTO schema_migrations(id, applied_at) VALUES(?, ?)").run("002_totp_mfa", new Date().toISOString());
 }
 
 export function resetStoreForTests(filePath?: string) {

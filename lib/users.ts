@@ -12,6 +12,10 @@ export type UserRow = {
   disabled: number;
   created_at: string;
   daily_token_budget?: number | null;
+  totp_secret_enc?: string | null;
+  totp_pending_enc?: string | null;
+  totp_enabled?: number | null;
+  totp_last_step?: number | null;
 };
 
 export function hashSessionId(token: string): string {
@@ -31,10 +35,12 @@ export function getUserById(id: string): UserRow | undefined {
   return getDb().prepare("SELECT * FROM users WHERE id = ?").get(id) as UserRow | undefined;
 }
 
-export function listUsers(): Array<Omit<UserRow, "password_hash">> {
+export function listUsers(): Array<Omit<UserRow, "password_hash" | "totp_secret_enc" | "totp_pending_enc">> {
   return getDb()
-    .prepare("SELECT id, username, role, disabled, created_at, daily_token_budget FROM users ORDER BY username ASC")
-    .all() as Array<Omit<UserRow, "password_hash">>;
+    .prepare(
+      "SELECT id, username, role, disabled, created_at, daily_token_budget, totp_enabled FROM users ORDER BY username ASC",
+    )
+    .all() as Array<Omit<UserRow, "password_hash" | "totp_secret_enc" | "totp_pending_enc">>;
 }
 
 export async function createUser(input: {

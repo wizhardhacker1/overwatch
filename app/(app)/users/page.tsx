@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 export default function UsersPage() {
   const [users, setUsers] = useState<any[]>([]);
+  const [audit, setAudit] = useState<any[]>([]);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -16,6 +17,7 @@ export default function UsersPage() {
     }
     const data = await response.json();
     setUsers(data.users ?? []);
+    setAudit(data.mfaAudit ?? []);
   }
 
   useEffect(() => {
@@ -51,6 +53,7 @@ export default function UsersPage() {
             <div>
               {user.username} · {user.role}
               {user.daily_token_budget != null ? ` · budget ${user.daily_token_budget}/day` : ""}
+              {user.totp_enabled ? " · MFA on" : " · MFA off"}
             </div>
             <div>
               <input
@@ -88,10 +91,37 @@ export default function UsersPage() {
               >
                 {user.disabled ? "Enable" : "Disable"}
               </button>
+              <button
+                className="ghost"
+                type="button"
+                style={{ marginLeft: 8 }}
+                onClick={async () => {
+                  const response = await fetch("/api/users", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ action: "reset-mfa", id: user.id }),
+                  });
+                  setMessage(response.ok ? `MFA reset for ${user.username}.` : "Could not reset MFA.");
+                  await load();
+                }}
+              >
+                Reset MFA
+              </button>
             </div>
           </div>
         ))}
       </div>
+      {audit.length ? (
+        <div className="panel">
+          <h3>MFA audit</h3>
+          {audit.map((item) => (
+            <p className="muted" key={item.id}>
+              {item.created_at} · {item.actor ?? "cli"} {item.action} {item.target ?? item.detail}
+            </p>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

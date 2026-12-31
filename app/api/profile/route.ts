@@ -1,5 +1,6 @@
 import { cookieHeader, issueSession, readCookie, SESSION_COOKIE, withSessionUser } from "@/lib/auth";
 import { guardMutation, guardRead } from "@/lib/guard";
+import { mfaStatus } from "@/lib/mfa";
 import { getPublicSecrets, saveGithubToken, saveLlmKey, validateGithubToken } from "@/lib/secrets";
 import { setUserPassword } from "@/lib/users";
 
@@ -11,6 +12,7 @@ export async function GET(request: Request) {
       {
         user: { username: gate.username, role: gate.role },
         secrets: getPublicSecrets(),
+        mfa: mfaStatus(gate.id),
       },
       { headers: { "cache-control": "no-store" } },
     ),

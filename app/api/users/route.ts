@@ -1,12 +1,15 @@
 import { guardAdmin } from "@/lib/guard";
 import { withSessionUser } from "@/lib/auth";
 import { setUserDailyTokenBudget } from "@/lib/store";
+import { adminResetMfa, listMfaAudit } from "@/lib/mfa";
 import { createUser, listUsers, setUserDisabled } from "@/lib/users";
 
 export async function GET(request: Request) {
   const gate = await guardAdmin(request);
   if (gate instanceof Response) return gate;
-  return withSessionUser(gate, () => Response.json({ users: listUsers() }, { headers: { "cache-control": "no-store" } }));
+  return withSessionUser(gate, () =>
+    Response.json({ users: listUsers(), mfaAudit: listMfaAudit() }, { headers: { "cache-control": "no-store" } }),
+  );
 }
 
 export async function POST(request: Request) {
@@ -28,6 +31,10 @@ export async function POST(request: Request) {
       }
       if (body?.action === "disable" && body.id) {
         setUserDisabled(body.id, body.disabled !== false);
+        return Response.json({ ok: true });
+      }
+      if (body?.action === "reset-mfa" && body.id) {
+        adminResetMfa(gate.id, body.id);
         return Response.json({ ok: true });
       }
       if (body?.action === "budget" && body.id) {

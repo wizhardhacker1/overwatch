@@ -150,6 +150,7 @@ Use `--tunnel` or no flag if that is the mode already running. The setup script 
 
 - **App refuses to start**: set `OVERWATCH_ENCRYPTION_KEY`.
 - **Login fails**: check `.env` and wait if the account is locked after repeated failures.
+- **Lost authenticator**: use a recovery code, ask an admin to reset MFA on **Users**, or run `docker compose exec -T overwatch /usr/bin/node scripts/reset-mfa.mjs <username>`.
 - **Can't log in after rerunning setup**: the first admin password lives in the database, not only in `.env`. Rerun `./overwatch-setup.sh`, choose Update for the admin password, and use the username printed at the end. If the stack is already running, reset it with `./overwatch-setup.sh --reset-admin` or `docker compose exec overwatch /usr/bin/node scripts/reset-admin.mjs`. To copy `OVERWATCH_ADMIN_PASSWORD` into the database on the next start, set `OVERWATCH_ADMIN_SYNC=1` for that start only.
 - **Sample data**: the signed-in user has not saved a GitHub token.
 - **Chat disabled**: save an LLM key in the wizard or Settings.
@@ -163,11 +164,36 @@ Use `--tunnel` or no flag if that is the mode already running. The setup script 
 - **Private-repo clone fails**: run `gh auth login`, or clone with a token: `git clone https://<token>@github.com/wizhardhacker1/overwatch.git`.
 - **Docker permission denied**: `sudo usermod -aG docker "$USER"`, then log out and back in, or run `sudo ./overwatch-setup.sh`.
 
+## Authenticator MFA
+
+MFA is optional per user and off by default. Existing accounts keep signing in with username and password until they enroll.
+
+1. Sign in, open **Profile**, and choose **Enable authenticator**.
+2. Scan the QR code with Google Authenticator, Microsoft Authenticator, Authy, or 1Password, or type the manual key. The QR code is generated on this server.
+3. Enter one valid 6-digit code to confirm. Save the 10 recovery codes; they are shown once. Each recovery code works once. **Regenerate recovery codes** replaces the unused set.
+4. After MFA is on, sign-in asks for the password first, then a current authenticator code or a recovery code.
+5. **Disable MFA** needs the current password and a valid code.
+
+An admin can reset another user's MFA on **Users**. That action is audit-logged. **Settings → Require MFA** can force enrollment for every user; the default is off.
+
+If the owner is locked out, reset MFA from the host without rebuilding the image after the updated `scripts/` directory is present:
+
+```bash
+docker compose exec -T overwatch /usr/bin/node scripts/reset-mfa.mjs admin
+```
+
+Or:
+
+```bash
+./overwatch-setup.sh --reset-mfa
+./overwatch-setup.sh --reset-mfa=alice
+```
+
 ## Security model
 
-- Username/password auth. New passwords use Argon2id; existing bcrypt hashes still verify.
+- Username/password auth. New passwords use Argon2id; existing bcrypt hashes still verify. Optional TOTP MFA (RFC 6238) with encrypted secrets, hashed recovery codes, replay protection, and the existing login lockout.
 - Server-side sessions and CSRF checks on mutations.
-- Per-user GitHub, Bitbucket, Jira, and LLM secrets encrypted with AES-256-GCM.
+- Per-user GitHub, Bitbucket, Jira, LLM, and TOTP secrets encrypted with AES-256-GCM.
 - SSRF allowlists for Jira, Bitbucket, and probe URLs. Signed bot webhooks.
 - Production image: Chainguard/Wolfi Node runtime, non-root UID 65532.
 - CI runs `npm audit`, osv-scanner, Semgrep, and Trivy with a zero-finding gate, then emits a CycloneDX SBOM and SLSA provenance attestation.
